@@ -1,69 +1,73 @@
-export interface ColumnProfile {
-  column: string;
-  type: "numeric" | "text" | "mixed";
-  nonEmpty: number;
-  missing: number;
-  unique: number;
-  mean?: number;
-  median?: number;
-  min?: number;
-  max?: number;
+import type { DatasetProfile, DatasetRow } from "../types";
+
+export function parseNumeric(value: unknown): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  let normalized = String(value).trim();
+  if (!normalized || normalized === "-" || normalized.toLowerCase() === "n/a") return null;
+  const negative = /^\(.*\)$/.test(normalized);
+  normalized = normalized.replace(/[₹$€£,%\s]/g, "").replace(/,/g, "").replace(/[()]/g, "");
+  const number = Number(normalized);
+  return Number.isFinite(number) ? (negative ? -number : number) : null;
 }
 
-export interface DatasetProfile {
-  rowCount: number;
-  columnCount: number;
-  duplicateRows: number;
-  columns: ColumnProfile[];
+function missing(value: unknown) {
+  return value === null || value === undefined || String(value).trim() === "";
 }
 
-function numericValues(values: unknown[]): number[] {
-  return values
-    .filter((value) => value !== null && value !== undefined && String(value).trim() !== "")
-    .map((value) => typeof value === "number" ? value : Number(String(value).replace(/[,₹$%]/g, "")))
-    .filter(Number.isFinite);
+function median(values: number[]) {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
-export function profileRows(rows: Record<string, unknown>[]): DatasetProfile {
+export function profileRows(rows: DatasetRow[]): DatasetProfile {
   const columns = [...new Set(rows.flatMap((row) => Object.keys(row)))];
-  const profiles = columns.map((column): ColumnProfile => {
+  const columnProfiles = columns.map((column) => {
     const values = rows.map((row) => row[column]);
-    const present = values.filter((value) => value !== null && value !== undefined && String(value).trim() !== "");
-    const nums = numericValues(present);
-    const isNumeric = present.length > 0 && nums.length / present.length >= 0.8;
-    const sorted = [...nums].sort((a, b) => a - b);
-    const sum = nums.reduce((total, value) => total + value, 0);
-    const middle = Math.floor(sorted.length / 2);
-    const median = sorted.length === 0 ? undefined :
-      sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+    const present = values.filter((value) => !missing(value));
+    const numeric = present.map(parseNumeric).filter((value): value is number => value !== null);
+    const isNumeric = present.length >= 2 && numeric.length / present.length >= 0.8;
+    const mean = numeric.length ? numeric.reduce((sum, value) => sum + value, 0) / numeric.length : undefined;
+    const std = numeric.length > 1 && mean !== undefined
+      ? Math.sqrt(numeric.reduce((sum, value) => sum + (value - mean) ** 2, 0) / (numeric.length - 1))
+      : undefined;
 
     return {
       column,
-      type: isNumeric ? "numeric" : (present.length === 0 ? "mixed" : "text"),
+      type: isNumeric ? "numeric" as const : present.length ? "text" as const : "mixed" as const,
       nonEmpty: present.length,
       missing: values.length - present.length,
+      missingPct: values.length ? ((values.length - present.length) / values.length) * 100 : 0,
       unique: new Set(present.map(String)).size,
-      ...(isNumeric && sorted.length ? {
-        mean: sum / nums.length,
-        median,
-        min: sorted[0],
-        max: sorted[sorted.length - 1],
+      ...(isNumeric ? {
+        mean,
+        median: median(numeric),
+        std,
+        min: Math.min(...numeric),
+        max: Math.max(...numeric),
       } : {}),
     };
   });
 
-  const signatures = new Set<string>();
+  const comparableColumns = columns.filter((column) => !["source_document", "source_page", "extraction_method"].includes(column));
+  const seen = new Set<string>();
   let duplicateRows = 0;
-  for (const row of rows) {
-    const signature = JSON.stringify(row, Object.keys(row).sort());
-    if (signatures.has(signature)) duplicateRows += 1;
-    signatures.add(signature);
-  }
+  rows.forEach((row) => {
+    const signature = JSON.stringify(comparableColumns.map((column) => row[column] ?? null));
+    if (seen.has(signature)) duplicateRows += 1;
+    seen.add(signature);
+  });
 
+  const missingCells = columnProfiles.reduce((sum, item) => sum + item.missing, 0);
+  const totalCells = rows.length * columns.length;
   return {
     rowCount: rows.length,
     columnCount: columns.length,
     duplicateRows,
-    columns: profiles,
+    missingCells,
+    missingPct: totalCells ? (missingCells / totalCells) * 100 : 0,
+    numericColumns: columnProfiles.filter((item) => item.type === "numeric").length,
+    columns: columnProfiles,
   };
 }
