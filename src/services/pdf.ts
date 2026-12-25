@@ -57,7 +57,16 @@ function buildLines(items: PositionedText[]): ExtractedLine[] {
     .filter((line) => line.text.length > 0);
 }
 
-export async function extractPdf(file: File, documentId: string): Promise<PdfExtractionResult> {
+export interface PdfPageRange {
+  startPage: number;
+  endPage: number;
+}
+
+export async function extractPdf(
+  file: File,
+  documentId: string,
+  pageRange?: PdfPageRange,
+): Promise<PdfExtractionResult> {
   const data = new Uint8Array(await file.arrayBuffer());
   const pdf = await pdfjsLib.getDocument({ data }).promise;
   const pages: ExtractedPage[] = [];
@@ -95,7 +104,7 @@ export async function extractPdf(file: File, documentId: string): Promise<PdfExt
   }
 
   return {
-    pageCount: pages.length,
+    pageCount: pdf.numPages,
     pages,
     fullText: pages.map((page) => page.text).join("\n\n"),
     scannedPageNumbers,
