@@ -160,7 +160,7 @@ export default function App() {
       const selectedDocument: DocumentRecord = {
         id: selectedId,
         sourceDocumentId: document.sourceDocumentId ?? document.id,
-        name: `${document.name.replace(/\\.pdf$/i, "")} — pages ${startPage}-${endPage}.pdf`,
+        name: `${document.name.replace(/\.pdf$/i, "")} — pages ${startPage}-${endPage}.pdf`,
         size: document.size,
         pages: result.pageCount,
         status: "ready",
@@ -473,7 +473,7 @@ function DocumentRow({
     <button className="icon-button danger-hover" title="Remove document" onClick={() => onRemove(document.id)}><Trash2 size={16} /></button>
   </article>;
 }
-\nfunction EmptyState({ icon: Icon, title, body }: { icon: typeof FileText; title: string; body: string }) {
+function EmptyState({ icon: Icon, title, body }: { icon: typeof FileText; title: string; body: string }) {
   return <div className="empty-state"><div><Icon size={22} /></div><strong>{title}</strong><p>{body}</p></div>;
 }
 
