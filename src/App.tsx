@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Activity, ArrowDownToLine, ArrowRight, BarChart3, BookOpen, CheckCircle2,
   ChevronRight, CircleHelp, Database, FileSearch, FileText, Files, FolderOpen,
@@ -7,7 +7,6 @@ import {
 } from "lucide-react";
 import { db } from "./db";
 import { extractPdf } from "./services/pdf";
-import { profileRows } from "./services/analytics";
 import { downloadText } from "./services/export";
 import type { DocumentRecord } from "./types";
 
@@ -34,7 +33,6 @@ export default function App() {
 
   const readyDocuments = documents.filter((document) => document.status === "ready");
   const totalPages = documents.reduce((total, document) => total + document.pages, 0);
-  const profile = useMemo(() => profileRows([]), []);
   const visibleDocuments = documents.filter((document) => document.name.toLowerCase().includes(search.toLowerCase()));
 
   async function loadDocuments() {
@@ -42,10 +40,9 @@ export default function App() {
     setDocuments(stored);
   }
 
-  useState(() => {
+  useEffect(() => {
     void loadDocuments();
-    return undefined;
-  });
+  }, []);
 
   async function handleFiles(fileList: FileList | File[]) {
     const files = Array.from(fileList);
