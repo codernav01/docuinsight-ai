@@ -21,11 +21,12 @@ import type {
   StructuredDatasetRecord,
 } from "./types";
 
-type ViewName = "Overview" | "Documents" | "Data workspace" | "Analytics" | "Insights";
+type ViewName = "Overview" | "Documents" | "Review" | "Data workspace" | "Analytics" | "Insights";
 
 const navigation: { label: ViewName; icon: typeof LayoutDashboard }[] = [
   { label: "Overview", icon: LayoutDashboard },
   { label: "Documents", icon: Files },
+  { label: "Review", icon: Eye },
   { label: "Data workspace", icon: Database },
   { label: "Analytics", icon: BarChart3 },
   { label: "Insights", icon: Sparkles },
@@ -42,6 +43,9 @@ export default function App() {
   const [documents, setDocuments] = useState<DocumentRecord[]>([]);
   const [datasets, setDatasets] = useState<StructuredDatasetRecord[]>([]);
   const [selectedDatasetId, setSelectedDatasetId] = useState("");
+  const [selectedDocumentId, setSelectedDocumentId] = useState("");
+  const [reviewTab, setReviewTab] = useState<"source" | "text" | "audit">("source");
+  const [selectedDocumentUrl, setSelectedDocumentUrl] = useState("");
   const [activeView, setActiveView] = useState<ViewName>("Overview");
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -57,6 +61,7 @@ export default function App() {
   const readyDocuments = documents.filter((document) => document.status === "ready");
   const totalPages = documents.reduce((total, document) => total + document.pages, 0);
   const selectedDataset = datasets.find((dataset) => dataset.id === selectedDatasetId) ?? datasets[0] ?? null;
+  const selectedDocument = documents.find((document) => document.id === selectedDocumentId) ?? documents.find((document) => document.status === "ready") ?? null;
   const profile = useMemo(() => selectedDataset ? profileRows(selectedDataset.rows) : null, [selectedDataset]);
   const insights: BusinessInsight[] = useMemo(
     () => selectedDataset && profile ? generateBusinessInsights(selectedDataset.rows, profile) : [],
@@ -80,6 +85,22 @@ export default function App() {
       setNotice(error instanceof Error ? error.message : "Could not load your local workspace.");
     });
   }, []);
+
+  useEffect(() => {
+    if (!selectedDocument?.pdfBlob) {
+      setSelectedDocumentUrl("");
+      return;
+    }
+    const url = URL.createObjectURL(selectedDocument.pdfBlob);
+    setSelectedDocumentUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [selectedDocument?.id, selectedDocument?.pdfBlob]);
+
+  useEffect(() => {
+    if (!selectedDocumentId && documents.some((document) => document.status === "ready")) {
+      setSelectedDocumentId(documents.find((document) => document.status === "ready")!.id);
+    }
+  }, [documents, selectedDocumentId]);
 
   async function handleFiles(fileList: FileList | File[]) {
     const files = Array.from(fileList);
@@ -264,7 +285,7 @@ export default function App() {
 
       <main className="main-area">
         <header className="topbar">
-          <div className="breadcrumb">Workspace <ChevronRight size={14} /> <strong>{activeView}</strong></div>
+          <div className="breadcrumb">Intelligent Automation <ChevronRight size={14} /> Document Intelligence <ChevronRight size={14} /> <strong>{activeView}</strong></div>
           <div className="topbar-actions"><span className="local-badge"><span /> Local processing</span><a className="help-button" href="https://github.com/codernav01/docuinsight-ai" target="_blank" rel="noreferrer" title="Repository"><CircleHelp size={18} /></a></div>
         </header>
 
@@ -325,6 +346,34 @@ export default function App() {
               <section className="section-heading"><div><h2>Dataset preview</h2><p>Showing {previewRows.length} of {selectedDataset.rows.length.toLocaleString()} records. Source fields are retained for traceability.</p></div><button className="text-button" onClick={() => setShowAllRows((value) => !value)}>{showAllRows ? "Show fewer" : "Show up to 100"} <ChevronRight size={13} /></button></section>
               <DataTable columns={selectedDataset.columns} rows={previewRows} />
             </>}
+          </>}
+
+          {activeView === "Review" && <>
+            <section className="section-heading review-heading"><div><span className="eyebrow">DOCUMENT INTELLIGENCE / REVIEW</span><h2>Document review</h2><p>Inspect the original PDF alongside extracted page text and processing evidence.</p></div><span className="local-review-badge"><ShieldCheck size={14}/> Local-only review</span></section>
+            {!documents.length ? <EmptyState icon={FileSearch} title="No documents to review" body="Upload a PDF first. Once text extraction completes, select it here for source-linked review." /> : <div className="review-layout">
+              <aside className="review-library"><div className="review-panel-title"><strong>Source documents</strong><span>{documents.length}</span></div>
+                {documents.map((document) => <button key={document.id} className={selectedDocument?.id === document.id ? "review-document active" : "review-document"} onClick={() => {setSelectedDocumentId(document.id);setReviewTab("source");}}>
+                  <FileText size={17}/><span><strong>{document.name}</strong><small>{document.status} · {document.pages || "—"} pages</small></span>
+                </button>)}
+              </aside>
+              <section className="review-main">
+                <div className="review-toolbar"><div><strong>{selectedDocument?.name ?? "Select a document"}</strong><small>{selectedDocument?.pages ?? 0} pages · {selectedDocument?.size ? formatBytes(selectedDocument.size) : "No source file"}</small></div>
+                  <div className="review-tabs"><button className={reviewTab==="source"?"active":""} onClick={()=>setReviewTab("source")}>Source document</button><button className={reviewTab==="text"?"active":""} onClick={()=>setReviewTab("text")}>Extracted text</button><button className={reviewTab==="audit"?"active":""} onClick={()=>setReviewTab("audit")}>Audit trail</button></div>
+                </div>
+                {selectedDocument?.status === "error" && <div className="review-warning"><AlertCircle size={16}/>{selectedDocument.error ?? "Document extraction failed."}</div>}
+                {reviewTab === "source" && <div className="review-source">{selectedDocumentUrl ? <iframe title="Original PDF source" src={selectedDocumentUrl} /> : <EmptyState icon={FileText} title="Original PDF unavailable" body="This browser record does not contain a PDF binary. Upload the file again to preview its source pages." />}</div>}
+                {reviewTab === "text" && <div className="review-text">{selectedDocument?.pageRecords?.length ? selectedDocument.pageRecords.map((page) => <article className="review-page" key={page.pageNumber}><div><strong>Page {page.pageNumber}</strong><span>{page.extractionMethod === "ocr" ? "OCR text" : "PDF text"}{page.confidence !== undefined ? " · " + Math.round(page.confidence) + "% OCR confidence" : ""}</span></div><pre>{page.text || "No text extracted from this page."}</pre></article>) : <EmptyState icon={FileSearch} title="No extracted page text" body="Wait for extraction to finish or upload the PDF again." />}</div>}
+                {reviewTab === "audit" && <div className="review-audit"><div className="audit-event"><CheckCircle2 size={17}/><div><strong>Document record created</strong><small>{selectedDocument ? new Date(selectedDocument.extractedAt ?? "").toLocaleString() : "—"}</small><p>Document metadata is held in this browser workspace.</p></div></div><div className="audit-event"><FileSearch size={17}/><div><strong>Text extraction status: {selectedDocument?.status ?? "unknown"}</strong><small>{selectedDocument?.extractedAt ? new Date(selectedDocument.extractedAt).toLocaleString() : "No completion timestamp recorded"}</small><p>{selectedDocument?.pageRecords?.length ?? 0} page-level records retained. This is a local processing record, not a tamper-proof compliance audit log.</p></div></div>{(selectedDocument?.scannedPageNumbers?.length ?? 0)>0 && <div className="audit-event warning"><AlertCircle size={17}/><div><strong>Possible image-based pages detected</strong><small>Pages: {selectedDocument?.scannedPageNumbers?.join(", ")}</small><p>Low extracted text is a heuristic. Review the source before relying on OCR or downstream values.</p></div></div>}</div>}
+              </section>
+              <aside className="review-validation"><div className="review-panel-title"><strong>Extraction checks</strong><span className="review-count">{selectedDocument?.status === "ready" ? "Ready" : "Pending"}</span></div>
+                <div className="review-score"><strong>{selectedDocument?.status === "ready" ? "Text extracted" : "Not ready"}</strong><small>Processing state, not an AI confidence score</small></div>
+                <div className="review-check"><CheckCircle2 size={16}/><span>PDF record available</span><strong>{selectedDocument ? "Yes" : "No"}</strong></div>
+                <div className="review-check"><CheckCircle2 size={16}/><span>Page count</span><strong>{selectedDocument?.pages ?? 0}</strong></div>
+                <div className="review-check"><AlertCircle size={16}/><span>Possible scanned pages</span><strong>{selectedDocument?.scannedPageNumbers?.length ?? 0}</strong></div>
+                <div className="review-check"><Database size={16}/><span>Page records</span><strong>{selectedDocument?.pageRecords?.length ?? 0}</strong></div>
+                <p className="review-disclaimer">No invoice fields, financial totals, pass/fail rules, or confidence percentages are invented. This panel reports only values currently recorded by the extraction pipeline.</p>
+              </aside>
+            </div>}
           </>}
 
           {activeView === "Analytics" && <>
