@@ -1,49 +1,53 @@
 # Architecture
 
-## Current deployment model
+## Current release: local-first browser application
 
-GitHub Pages serves a static React application. PDF parsing and persistence run in the user's browser.
+GitHub Pages serves a static React application. Document processing and analysis execute in the user's browser.
 
 ```text
-PDF files selected by user
-        |
-        v
-React upload interface
-        |
-        v
-PDF.js text extraction
-        |
-        +----> Page text + page numbers
-        |
-        v
-Dexie / IndexedDB
-        |
-        v
-Planned: table extraction and schema mapping
-        |
-        v
-Planned: dataset validation and analytics
-        |
-        v
-Planned: evidence-backed insights and exports
+PDF selected by user
+  -> React upload and validation
+  -> PDF.js page text + layout positions
+  -> Dexie / IndexedDB document record
+  -> Optional Tesseract.js OCR for heuristic low-text pages
+  -> Dataset inference (table-like rows or text records)
+  -> TypeScript profile + optional Pyodide/Pandas/NumPy
+  -> Deterministic evidence-linked observations
+  -> CSV / XLSX / text / Markdown exports
 ```
 
-## Why local-first?
+## Review experience
 
-GitHub Pages cannot host a Python API, database server, background queue, or OCR worker. The MVP deliberately avoids pretending that a static host provides a backend. Browser APIs and local storage are used for the initial workflow.
+The Review workspace has three source-oriented views:
 
-## Planned analytical flow
+- **Source document:** renders the original PDF from a locally retained Blob when available.
+- **Extracted text:** shows page-level text and whether it came from PDF text extraction or OCR.
+- **Audit trail:** shows available local processing metadata and scan heuristics. This is not a tamper-proof or server-side compliance audit trail.
 
-1. Register source document metadata.
-2. Extract text at page granularity.
-3. Identify low-text pages and route them to OCR when available.
-4. Detect tables and candidate records.
-5. Normalize headers, dates, currencies, units, and numeric formats.
-6. Validate records while retaining source document and page lineage.
-7. Profile data and run suitable exploratory/statistical methods.
-8. Generate findings from reproducible calculations.
-9. Export datasets and reports with traceable evidence and limitations.
+The validation panel intentionally displays only facts available in the current document record. It does not fabricate field confidence, invoice totals, pass/fail rules or anomaly scores.
 
-## Future hosted backend
+## Data model
 
-A separate hosted edition may introduce FastAPI, asynchronous workers, object storage, PostgreSQL, and a Python analytics runtime. This would require a backend host and potentially paid infrastructure; it is not part of the free GitHub Pages MVP.
+- `DocumentRecord`: file metadata, status, optional locally retained PDF Blob, page records and scan flags.
+- `ExtractedPage`: document ID, page number, text, positioned lines, extraction method and optional OCR confidence.
+- `StructuredDatasetRecord`: inferred columns and rows, source document IDs/names, industry label and extraction notes.
+- `BusinessInsight`: deterministic observation, metric, source evidence and limitation.
+
+## Privacy and hosting constraints
+
+GitHub Pages cannot host a Python API, database server, background queue or secure multi-tenant processing service. The current app does not transmit uploaded PDFs to a DocuInsight backend. IndexedDB is browser-profile storage, not cloud storage or a backup.
+
+## Future hosted architecture (not implemented)
+
+A production SaaS edition would require a separately designed and secured system, potentially:
+
+- API: FastAPI or equivalent with authenticated, versioned endpoints.
+- Identity: secure authentication, session lifecycle, organization membership and role-based access.
+- Storage: private object storage, encryption, retention policies and signed access.
+- Data: PostgreSQL with tenant isolation and migration strategy.
+- Jobs: queue + isolated workers for PDF parsing, OCR and analytics.
+- Governance: append-only audit events, access logging, deletion workflows and backup/restore.
+- Operations: monitoring, alerting, rate limits, abuse controls, vulnerability management and incident response.
+- Commercial: subscription entitlements, metering, payment integration and support workflows.
+
+This future architecture must not be represented as available in the static MVP until implemented, tested and reviewed.
