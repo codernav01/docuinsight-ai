@@ -27,7 +27,8 @@ export function profileRows(rows: DatasetRow[]): DatasetProfile {
     const values = rows.map((row) => row[column]);
     const present = values.filter((value) => !missing(value));
     const numeric = present.map(parseNumeric).filter((value): value is number => value !== null);
-    const isNumeric = present.length >= 2 && numeric.length / present.length >= 0.8;
+    const metadataColumn = ["source_document", "source_page", "extraction_method"].includes(column);
+    const isNumeric = !metadataColumn && present.length >= 2 && numeric.length / present.length >= 0.8;
     const mean = numeric.length ? numeric.reduce((sum, value) => sum + value, 0) / numeric.length : undefined;
     const std = numeric.length > 1 && mean !== undefined
       ? Math.sqrt(numeric.reduce((sum, value) => sum + (value - mean) ** 2, 0) / (numeric.length - 1))
