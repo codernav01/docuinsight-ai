@@ -2,39 +2,32 @@
 
 **Turn unstructured PDF documents into structured, traceable business intelligence.**
 
-DocuInsight AI is a multi-industry document intelligence workspace. Its goal is to help analysts move from source PDFs to extracted content, structured datasets, data-quality checks, exploratory analysis, and evidence-backed business findings.
+DocuInsight AI is a local-first document intelligence workspace for analysts and business teams. It brings PDF text extraction, optional OCR, reviewable page records, dataset construction, data-quality profiling, Python analytics, and evidence-linked findings into one browser application.
 
-> **Project status: MVP foundation.** The current release provides a browser-based workspace, PDF text extraction, local persistence, and basic document management. OCR, table extraction, dataset construction, and full analytics workflows are planned—not yet implemented.
+> **Release status: browser-based MVP.** This repository contains working client-side workflows. It is not yet a hosted multi-user SaaS product and does not claim production-grade invoice understanding, LLM extraction, compliance auditability, or server-side processing.
 
-## Product principles
+## Product experience
 
-- **Local-first privacy:** the GitHub Pages MVP processes files in the user's browser. Documents are not uploaded to a project server.
-- **Traceability:** extracted content should retain its source document and page reference.
-- **Evidence before narrative:** analytical claims must be supported by reproducible calculations and source evidence.
-- **Industry-flexible:** the roadmap covers procurement, finance, inventory, HR, logistics, supplier intelligence, and market research.
-- **Honest limitations:** scanned PDFs require OCR, and tables must be validated before they are treated as reliable datasets.
-
-## Current MVP features
-
-- Multiple PDF selection and drag-and-drop upload.
-- PDF validation and a 10 MB per-file guardrail.
-- Browser-side text extraction using PDF.js.
-- Page count and low-text-page detection to flag likely scanned pages.
-- Local document metadata and extracted text persistence using IndexedDB (Dexie).
-- Document search, deletion, and extracted-text download.
-- Initial dataset profiling utilities for missingness, uniqueness, numeric summaries, and duplicate rows.
+- **Overview:** document and dataset workspace metrics with a guided extraction-to-insight workflow.
+- **Documents:** multi-file PDF upload, validation, text extraction, local persistence, search, deletion, text export, and optional OCR for pages flagged as possibly image-based.
+- **Review:** inspect the original PDF when its binary is available in the current browser record; switch between page-level extracted text and a local processing history. The checks panel reports recorded extraction facts, not fabricated AI confidence or invoice validation.
+- **Data workspace:** infer table-like rows or preserve text lines as records, retain source document/page metadata, preview records, and export CSV/XLSX.
+- **Analytics:** profile missingness, uniqueness, duplicates, numeric fields and descriptive statistics; optionally run Pandas/NumPy using Pyodide in the browser.
+- **Insights:** deterministic observations generated from dataset profiles, with source references and limitations.
 
 ## Technology
 
 | Layer | Technology |
 |---|---|
-| Frontend | React, TypeScript, Vite |
+| UI | React 18, TypeScript, Vite |
 | PDF text extraction | PDF.js |
+| OCR | Tesseract.js (on demand) |
 | Browser persistence | Dexie / IndexedDB |
-| Analytics utilities | TypeScript (Python/Pyodide integration planned) |
-| Visualization | Recharts (planned UI integration) |
-| Spreadsheet export | SheetJS (utilities scaffolded) |
-| Hosting and CI/CD | GitHub Actions, GitHub Pages |
+| Data preparation | TypeScript utilities |
+| Python analytics | Pyodide, Pandas, NumPy (on demand) |
+| Charts | Recharts |
+| CSV / Excel | Browser download utilities, SheetJS |
+| Hosting | GitHub Pages / GitHub Actions |
 
 ## Run locally
 
@@ -45,7 +38,7 @@ npm install
 npm run dev
 ```
 
-Create and preview a production build:
+Validate and build:
 
 ```bash
 npm run typecheck
@@ -53,69 +46,48 @@ npm run build
 npm run preview
 ```
 
+## Data handling and privacy
+
+- PDF parsing, OCR and analytics run in the user's browser.
+- Document records and datasets are stored in IndexedDB in the current browser profile.
+- The app does not upload source documents to a DocuInsight project server.
+- Browser-local storage is not a backup system. Clearing site data or changing browser/profile/device may make local records unavailable.
+- OCR and Pyodide may download runtime assets from their configured CDNs; those downloads are separate from uploading the user's PDFs.
+- Avoid using confidential, regulated or customer documents in a public demonstration unless your organization has approved the environment and device.
+
+## Important limitations
+
+- This is a static, single-browser workspace. There are no user accounts, organization workspaces, server-side jobs, shared review queues, role-based access controls, billing, or cloud document storage.
+- PDF layout-based table inference is heuristic. It is not a general-purpose table understanding engine; check extracted rows against source pages.
+- Low-text page detection is a heuristic and does not prove that a page is scanned.
+- OCR can misread figures, names, dates and tables. Review OCR output against the original page.
+- The review history is a local activity summary, not a tamper-evident audit log.
+- No LLM-based field extraction, invoice-specific validation rules, anomaly model, or calibrated extraction confidence score is currently claimed.
+- Per-file upload size is limited to 10 MB in the current UI; actual capacity also depends on browser memory and device performance.
+- The browser record may retain the PDF binary for local review, but it is not synced or backed up.
+
+## Development roadmap
+
+1. **Reliability:** automated tests for PDF extraction, OCR state, dataset inference, source lineage and exports; robust cancellation and error recovery.
+2. **Structured extraction:** table-region detection, explicit schema mapping, typed normalization and field-level review.
+3. **Validation:** configurable industry rules, explainable validation outcomes, source-linked exception handling.
+4. **Analytics:** reproducible analysis runs, improved statistical checks, exportable reports and test datasets.
+5. **Hosted SaaS (separate project phase):** backend API, authentication, tenant isolation, secure object storage, job queue, audit logging, monitoring, billing and security review.
+
+A feature is complete only when its behaviour is implemented, tested, documented and its limitations are clear. See [architecture](docs/architecture.md), [analytics standards](docs/analytics-standards.md), and [development roadmap](docs/development-roadmap.md).
+
 ## GitHub Pages deployment
 
 The Vite base path is configured for:
 
 **https://codernav01.github.io/docuinsight-ai/**
 
-1. Open repository **Settings → Pages**.
-2. Set **Build and deployment → Source** to **GitHub Actions**.
-3. Push changes to `main`, or run the deployment workflow manually from the Actions tab.
-4. Inspect the workflow run for build and deployment status.
-
-## Important limitations
-
-- Text-based PDF extraction only; OCR is not implemented.
-- A low-text page is a heuristic flag, not proof that a page is scanned.
-- Reliable PDF table extraction and conversion into structured business records are not yet implemented.
-- The current interface limits each PDF to 10 MB. Actual capacity also depends on browser memory and device performance.
-- Data is stored in the current browser profile. Clearing site data can remove the saved workspace.
-- The static site does not provide user accounts, server-side jobs, shared workspaces, or unlimited cloud processing.
-- The first implementation stores extracted text and metadata, not the original PDF binary.
-- Users should not upload confidential or regulated documents to a public demonstration environment without their organization's approval.
-
-## Roadmap
-
-### Phase 1 — PDF foundation
-- [x] Multi-file PDF upload interface
-- [x] Browser-side text extraction
-- [x] Page-level text extraction results
-- [x] Local document metadata and text persistence
-- [ ] OCR pipeline for scanned pages
-- [ ] Extraction cancellation and richer error recovery
-
-### Phase 2 — Structured data
-- [ ] PDF table detection and extraction
-- [ ] Column mapping and schema suggestions
-- [ ] Date, currency, unit, and numeric normalization
-- [ ] Page-level source lineage for extracted records
-- [ ] Validated CSV and Excel dataset exports
-
-### Phase 3 — Analytics
-- [ ] Dataset creation and preview UI
-- [ ] Missing-value, duplicate, and type validation
-- [ ] EDA and statistical summaries
-- [ ] Industry-specific metrics and validation rules
-- [ ] Reproducible analysis runs and charts
-
-### Phase 4 — Business intelligence
-- [ ] Evidence-backed finding generation
-- [ ] Risk and opportunity identification
-- [ ] Recommendations linked to supporting records
-- [ ] Executive report export
-- [ ] Example case studies and evaluation datasets
-
-See [the development roadmap](docs/development-roadmap.md) and [architecture notes](docs/architecture.md).
-
-## Security and data handling
-
-The current MVP requires no API keys or backend secrets. Never commit private business PDFs, credentials, or API keys to this public repository. Browser-local processing reduces server-side data exposure, but it is not a substitute for a security review before handling sensitive organizational information.
+Configure repository **Settings → Pages → Build and deployment → GitHub Actions**. Push to the configured deployment branch or manually run the deployment workflow. Check the Actions run before treating a release as live.
 
 ## Contributing
 
-Issues and pull requests are welcome. Please include safe-to-share sample files, reproduction steps, expected behaviour, and actual behaviour.
+Include safe-to-share sample PDFs, reproduction steps, expected behaviour and actual behaviour. Never commit private documents, credentials, tokens or API keys.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+See [LICENSE](LICENSE).
