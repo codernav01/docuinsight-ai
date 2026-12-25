@@ -26,6 +26,7 @@ export interface DocumentRecord {
   extractedAt?: string;
   text?: string;
   pageRecords?: ExtractedPage[];
+  pdfBlob?: Blob;
   scannedPageNumbers?: number[];
   error?: string;
 }
