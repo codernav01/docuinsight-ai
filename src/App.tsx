@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Activity, AlertCircle, ArrowDownToLine, ArrowRight, BarChart3, BookOpen,
+  Activity, AlertCircle, ArrowDownToLine, ArrowRight, BarChart3,
   CheckCircle2, ChevronRight, CircleHelp, Database, Download, Eye, FileSearch,
   FileText, Files, FolderOpen, LayoutDashboard, LoaderCircle, Plus, Search,
   ShieldCheck, Sparkles, Table2, Trash2, Upload, WandSparkles, X, ScanText,
@@ -179,7 +179,7 @@ export default function App() {
 
   async function removeDocument(id: string) {
     await db.documents.delete(id);
-    const related = await db.datasets.where("sourceDocumentIds").equals(id).toArray();
+    const related = (await db.datasets.toArray()).filter((dataset) => dataset.sourceDocumentIds.includes(id));
     if (related.length) {
       setNotice("The PDF was removed. Existing datasets are retained as snapshots and may still refer to that source.");
     }
