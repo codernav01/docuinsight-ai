@@ -408,13 +408,15 @@ export default function App() {
 }
 
 function DocumentList({
-  documents, onOcr, onRemove, onExport, ocrBusyId,
+  documents, onOcr, onRemove, onExport, onExtractRange, ocrBusyId, rangeBusyId,
 }: {
   documents: DocumentRecord[];
   onOcr: (document: DocumentRecord) => void;
   onRemove: (id: string) => void;
   onExport: (document: DocumentRecord) => void;
+  onExtractRange: (document: DocumentRecord, startPage: number, endPage: number) => void;
   ocrBusyId: string;
+  rangeBusyId: string;
 }) {
   if (!documents.length) return <EmptyState icon={FileText} title="No documents yet" body="Upload PDFs to begin extracting their page content." />;
   return <section className="document-list">{documents.map((document) => <DocumentRow
