@@ -23,7 +23,7 @@ export async function extractPdf(file: File, documentId: string): Promise<PdfExt
     const text = content.items
       .map((item) => ("str" in item ? item.str : ""))
       .join(" ")
-      .replace(/\\s+/g, " ")
+      .replace(/\s+/g, " ")
       .trim();
 
     if (text.length < 20) scannedPageNumbers.push(pageNumber);
@@ -33,7 +33,7 @@ export async function extractPdf(file: File, documentId: string): Promise<PdfExt
   return {
     pageCount: pdf.numPages,
     pages,
-    fullText: pages.map((page) => page.text).join("\\n\\n"),
+    fullText: pages.map((page) => page.text).join("\n\n"),
     scannedPageNumbers,
   };
 }
