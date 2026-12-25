@@ -101,7 +101,7 @@ export async function extractPdf(
       }
 
       const lines = buildLines(positioned);
-      const text = lines.map((line) => line.text).join("\\n").trim();
+      const text = lines.map((line) => line.text).join("\n").trim();
       if (text.length < 20) scannedPageNumbers.push(pageNumber);
 
       pages.push({ documentId, pageNumber, text, lines, extractionMethod: "pdf-text" });
@@ -114,7 +114,7 @@ export async function extractPdf(
   return {
     pageCount,
     pages,
-    fullText: pages.map((page) => page.text).join("\\n\\n"),
+    fullText: pages.map((page) => page.text).join("\n\n"),
     scannedPageNumbers,
   };
 }
