@@ -45,7 +45,8 @@ export default function App() {
   const [activeView, setActiveView] = useState<ViewName>("Overview");
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [ocrBusyId, setOcrBusyId] = useState("");\n  const [rangeBusyId, setRangeBusyId] = useState("");
+  const [ocrBusyId, setOcrBusyId] = useState("");
+  const [rangeBusyId, setRangeBusyId] = useState("");
   const [pythonBusy, setPythonBusy] = useState(false);
   const [pythonResult, setPythonResult] = useState<PandasAnalyticsResult | null>(null);
   const [notice, setNotice] = useState("Your documents are processed in this browser. They are not uploaded to a project server.");
