@@ -12,7 +12,7 @@ import { db } from "./db";
 import { extractPdf } from "./services/pdf";
 import { ocrPdfPages } from "./services/ocr";
 import { createStructuredDataset } from "./services/structuring";
-import { parseNumeric, profileRows } from "./services/analytics";
+import { profileRows } from "./services/analytics";
 import { generateBusinessInsights } from "./services/insights";
 import { runPandasAnalytics } from "./services/pythonAnalytics";
 import { downloadText, exportDataset, exportDatasetCsv, exportInsights } from "./services/export";
