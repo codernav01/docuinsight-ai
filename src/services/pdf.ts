@@ -57,14 +57,36 @@ function buildLines(items: PositionedText[]): ExtractedLine[] {
     .filter((line) => line.text.length > 0);
 }
 
-export async function extractPdf(file: File, documentId: string): Promise<PdfExtractionResult> {
+export interface PdfPageRange {
+  startPage: number;
+  endPage: number;
+}
+
+export interface PdfPageRange {
+  startPage: number;
+  endPage: number;
+}
+
+export async function extractPdf(
+  file: File,
+  documentId: string,
+  pageRange?: PdfPageRange,
+): Promise<PdfExtractionResult> {
   const data = new Uint8Array(await file.arrayBuffer());
   const pdf = await pdfjsLib.getDocument({ data }).promise;
+  const pageCount = pdf.numPages;
   const pages: ExtractedPage[] = [];
   const scannedPageNumbers: number[] = [];
+  const startPage = pageRange?.startPage ?? 1;
+  const endPage = pageRange?.endPage ?? pageCount;
+
+  if (!Number.isInteger(startPage) || !Number.isInteger(endPage) || startPage < 1 || endPage < startPage || endPage > pageCount) {
+    await pdf.destroy();
+    throw new Error(`Invalid page range. Enter whole page numbers between 1 and ${pageCount}, with the start page not greater than the end page.`);
+  }
 
   try {
-    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+    for (let pageNumber = startPage; pageNumber <= endPage; pageNumber += 1) {
       const page = await pdf.getPage(pageNumber);
       const content = await page.getTextContent();
       const positioned: PositionedText[] = [];
@@ -82,20 +104,15 @@ export async function extractPdf(file: File, documentId: string): Promise<PdfExt
       const text = lines.map((line) => line.text).join("\n").trim();
       if (text.length < 20) scannedPageNumbers.push(pageNumber);
 
-      pages.push({
-        documentId,
-        pageNumber,
-        text,
-        lines,
-        extractionMethod: "pdf-text",
-      });
+      pages.push({ documentId, pageNumber, text, lines, extractionMethod: "pdf-text" });
+      page.cleanup();
     }
   } finally {
     await pdf.destroy();
   }
 
   return {
-    pageCount: pages.length,
+    pageCount,
     pages,
     fullText: pages.map((page) => page.text).join("\n\n"),
     scannedPageNumbers,

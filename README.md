@@ -4,7 +4,7 @@
 
 DocuInsight AI is a multi-industry document intelligence workspace. Its goal is to help analysts move from source PDFs to extracted content, structured datasets, data-quality checks, exploratory analysis, and evidence-backed business findings.
 
-> **Project status: MVP foundation.** The current release provides a browser-based workspace, PDF text extraction, local persistence, and basic document management. OCR, table extraction, dataset construction, and full analytics workflows are planned—not yet implemented.
+> **Project status: phased MVP.** The browser-based workspace supports PDF text extraction, optional OCR for low-text pages, local persistence, dataset structuring, basic profiling, and in-browser Pandas/NumPy summaries. Selective page-range extraction is available. Reliable table reconstruction and a full automated executive-report pipeline remain under development.
 
 ## Product principles
 
@@ -31,7 +31,7 @@ DocuInsight AI is a multi-industry document intelligence workspace. Its goal is 
 | Frontend | React, TypeScript, Vite |
 | PDF text extraction | PDF.js |
 | Browser persistence | Dexie / IndexedDB |
-| Analytics utilities | TypeScript (Python/Pyodide integration planned) |
+| Analytics utilities | TypeScript and Pyodide (Python, Pandas, NumPy in the browser) |
 | Visualization | Recharts (planned UI integration) |
 | Spreadsheet export | SheetJS (utilities scaffolded) |
 | Hosting and CI/CD | GitHub Actions, GitHub Pages |
@@ -83,7 +83,7 @@ The Vite base path is configured for:
 - [x] Page-level text extraction results
 - [x] Local document metadata and text persistence
 - [ ] OCR pipeline for scanned pages
-- [ ] Extraction cancellation and richer error recovery
+- [ ] Extraction cancellation and richer error recovery\n- [ ] Larger-file and long-document performance testing
 
 ### Phase 2 — Structured data
 - [ ] PDF table detection and extraction

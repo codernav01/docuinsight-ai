@@ -46,6 +46,7 @@ export default function App() {
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [ocrBusyId, setOcrBusyId] = useState("");
+  const [rangeBusyId, setRangeBusyId] = useState("");
   const [pythonBusy, setPythonBusy] = useState(false);
   const [pythonResult, setPythonResult] = useState<PandasAnalyticsResult | null>(null);
   const [notice, setNotice] = useState("Your documents are processed in this browser. They are not uploaded to a project server.");
@@ -140,6 +141,46 @@ export default function App() {
     }
   }
 
+  async function extractSelectedRange(document: DocumentRecord, startPage: number, endPage: number) {
+    if (!document.pdfBlob) {
+      setNotice("The original PDF binary is not available in this browser. Upload the PDF again before extracting a page range.");
+      return;
+    }
+    if (!Number.isInteger(startPage) || !Number.isInteger(endPage) || startPage < 1 || endPage < startPage || endPage > document.pages) {
+      setNotice(`Enter a valid page range between 1 and ${document.pages}.`);
+      return;
+    }
+
+    setRangeBusyId(document.id);
+    setNotice(`Extracting pages ${startPage}–${endPage} from ${document.name}. Only the selected pages will be read in this pass.`);
+    try {
+      const file = new File([document.pdfBlob], document.name, { type: "application/pdf" });
+      const result = await extractPdf(file, document.id, { startPage, endPage });
+      const selectedId = crypto.randomUUID();
+      const selectedDocument: DocumentRecord = {
+        id: selectedId,
+        sourceDocumentId: document.sourceDocumentId ?? document.id,
+        name: `${document.name.replace(/\.pdf$/i, "")} — pages ${startPage}-${endPage}.pdf`,
+        size: document.size,
+        pages: result.pageCount,
+        status: "ready",
+        extractedAt: new Date().toISOString(),
+        text: result.fullText,
+        pageRecords: result.pages,
+        scannedPageNumbers: result.scannedPageNumbers,
+        pdfBlob: document.pdfBlob,
+        selectedPageRange: { startPage, endPage },
+      };
+      await db.documents.put(selectedDocument);
+      await refreshWorkspace();
+      setNotice(`Extracted ${result.pages.length} page(s) from ${document.name}. Original page numbers and source references are preserved. The original document was not changed.`);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not extract the selected page range.");
+    } finally {
+      setRangeBusyId("");
+    }
+  }
+
   async function runOcr(document: DocumentRecord) {
     if (!document.pdfBlob || !document.scannedPageNumbers?.length) {
       setNotice("This PDF has no locally saved binary or no pages currently flagged for OCR. Upload it again to enable OCR.");
@@ -195,7 +236,10 @@ export default function App() {
 
   async function buildDataset() {
     try {
-      const dataset = createStructuredDataset(readyDocuments, datasetMode);
+      const selectedSources = readyDocuments.filter((document) =>
+        !readyDocuments.some((candidate) => candidate.sourceDocumentId === document.id),
+      );
+      const dataset = createStructuredDataset(selectedSources, datasetMode);
       dataset.industry = industry;
       await db.datasets.put(dataset);
       setDatasets((current) => [dataset, ...current.filter((item) => item.id !== dataset.id)]);
@@ -290,7 +334,7 @@ export default function App() {
               ].map(({ number, title, body, icon: Icon, view }) => <button className="workflow-card" key={number} onClick={() => setActiveView(view)}><span className="workflow-number">{number}</span><span className="workflow-icon"><Icon size={19} /></span><strong>{title}</strong><p>{body}</p><span className="workflow-link">Open workspace <ArrowRight size={13} /></span></button>)}
             </section>
             <section className="section-heading"><div><h2>Recent documents</h2><p>Your local PDF library and extraction status.</p></div><button className="text-button" onClick={() => setActiveView("Documents")}>View all <ArrowRight size={13} /></button></section>
-            <DocumentList documents={documents.slice(0, 4)} onOcr={runOcr} onRemove={removeDocument} onExport={exportText} ocrBusyId={ocrBusyId} />
+            <DocumentList documents={documents.slice(0, 4)} onOcr={runOcr} onRemove={removeDocument} onExport={exportText} onExtractRange={extractSelectedRange} ocrBusyId={ocrBusyId} rangeBusyId={rangeBusyId} />
             <section className="callout-row"><div><ShieldCheck size={18} /><div><strong>Evidence before narrative</strong><p>Insights are calculated from extracted records. AI-style explanations do not invent values or replace review of the original PDF.</p></div></div></section>
           </>}
 
@@ -303,7 +347,7 @@ export default function App() {
               <div className="upload-meta"><span>PDF only</span><i /><span>10 MB per file</span><i /><span>Multiple files</span></div>
             </section>
             <section className="section-heading document-heading"><div><h2>Uploaded documents</h2><p>Text extraction status, OCR option, and source text exports.</p></div><div className="search-box"><Search size={15} /><input placeholder="Search documents" value={search} onChange={(event) => setSearch(event.target.value)} /></div></section>
-            <DocumentList documents={visibleDocuments} onOcr={runOcr} onRemove={removeDocument} onExport={exportText} ocrBusyId={ocrBusyId} />
+            <DocumentList documents={visibleDocuments} onOcr={runOcr} onRemove={removeDocument} onExport={exportText} onExtractRange={extractSelectedRange} ocrBusyId={ocrBusyId} rangeBusyId={rangeBusyId} />
             <div className="hint-panel"><ScanText size={18} /><div><strong>About scanned pages</strong><p>Pages with fewer than 20 extracted characters are flagged as possible scans. OCR is optional and may make mistakes; confirm all important text and figures against the source.</p></div></div>
           </>}
 
@@ -365,25 +409,70 @@ export default function App() {
 }
 
 function DocumentList({
-  documents, onOcr, onRemove, onExport, ocrBusyId,
+  documents, onOcr, onRemove, onExport, onExtractRange, ocrBusyId, rangeBusyId,
 }: {
   documents: DocumentRecord[];
   onOcr: (document: DocumentRecord) => void;
   onRemove: (id: string) => void;
   onExport: (document: DocumentRecord) => void;
+  onExtractRange: (document: DocumentRecord, startPage: number, endPage: number) => void;
   ocrBusyId: string;
+  rangeBusyId: string;
 }) {
   if (!documents.length) return <EmptyState icon={FileText} title="No documents yet" body="Upload PDFs to begin extracting their page content." />;
-  return <section className="document-list">{documents.map((document) => <article className="document-row" key={document.id}>
-    <div className="pdf-icon"><FileText size={19} /></div>
-    <div className="document-info"><strong>{document.name}</strong><small>{formatBytes(document.size)} · {document.pages ? document.pages + " pages" : "Processing"}{document.scannedPageNumbers?.length ? " · " + document.scannedPageNumbers.length + " page(s) may need OCR" : ""}</small>{document.error && <small className="error-copy">{document.error}</small>}</div>
-    <span className={`status status-${document.status}`}>{document.status === "ready" ? <CheckCircle2 size={14} /> : document.status === "error" ? <AlertCircle size={14} /> : <LoaderCircle className="spin" size={14} />}{document.status}</span>
-    {document.status === "ready" && document.scannedPageNumbers?.length ? <button className="icon-button ocr-action" title="Run OCR on flagged pages" onClick={() => onOcr(document)} disabled={Boolean(ocrBusyId)}>{ocrBusyId === document.id ? <LoaderCircle className="spin" size={16} /> : <ScanText size={16} />}</button> : null}
-    {document.status === "ready" && <button className="icon-button" title="Download extracted text" onClick={() => onExport(document)}><ArrowDownToLine size={16} /></button>}
-    <button className="icon-button danger-hover" title="Remove document" onClick={() => onRemove(document.id)}><Trash2 size={16} /></button>
-  </article>)}</section>;
+  return <section className="document-list">{documents.map((document) => <DocumentRow
+    key={document.id}
+    document={document}
+    onOcr={onOcr}
+    onRemove={onRemove}
+    onExport={onExport}
+    onExtractRange={onExtractRange}
+    ocrBusy={ocrBusyId === document.id}
+    rangeBusy={rangeBusyId === document.id}
+    anyOcrBusy={Boolean(ocrBusyId)}
+    anyRangeBusy={Boolean(rangeBusyId)}
+  />)}</section>;
 }
 
+
+function DocumentRow({
+  document, onOcr, onRemove, onExport, onExtractRange, ocrBusy, rangeBusy, anyOcrBusy, anyRangeBusy,
+}: {
+  document: DocumentRecord;
+  onOcr: (document: DocumentRecord) => void;
+  onRemove: (id: string) => void;
+  onExport: (document: DocumentRecord) => void;
+  onExtractRange: (document: DocumentRecord, startPage: number, endPage: number) => void;
+  ocrBusy: boolean;
+  rangeBusy: boolean;
+  anyOcrBusy: boolean;
+  anyRangeBusy: boolean;
+}) {
+  const [startPage, setStartPage] = useState(document.selectedPageRange?.startPage ?? 1);
+  const [endPage, setEndPage] = useState(document.selectedPageRange?.endPage ?? document.pages);
+  const isSelection = Boolean(document.selectedPageRange);
+  return <article className="document-row document-row-expanded">
+    <div className="pdf-icon"><FileText size={19} /></div>
+    <div className="document-main">
+      <div className="document-info">
+        <strong>{document.name}</strong>
+        <small>{formatBytes(document.size)} · {isSelection ? `extracted pages ${document.selectedPageRange?.startPage}–${document.selectedPageRange?.endPage} of ${document.pages}` : document.pages ? document.pages + " pages" : "Processing"}{document.scannedPageNumbers?.length ? " · " + document.scannedPageNumbers.length + " page(s) may need OCR" : ""}</small>
+        {document.error && <small className="error-copy">{document.error}</small>}
+      </div>
+      <div className="page-range-tools">
+        <label>From <input aria-label={`Start page for ${document.name}`} type="number" min="1" max={document.pages || undefined} value={startPage} onChange={(event) => setStartPage(Number(event.target.value))} disabled={document.status !== "ready" || rangeBusy} /></label>
+        <label>To <input aria-label={`End page for ${document.name}`} type="number" min="1" max={document.pages || undefined} value={endPage} onChange={(event) => setEndPage(Number(event.target.value))} disabled={document.status !== "ready" || rangeBusy} /></label>
+        <button className="range-button" onClick={() => onExtractRange(document, startPage, endPage)} disabled={document.status !== "ready" || !document.pdfBlob || rangeBusy || anyRangeBusy || anyOcrBusy}>
+          {rangeBusy ? <><LoaderCircle className="spin" size={13} /> Extracting</> : "Extract range"}
+        </button>
+      </div>
+    </div>
+    <span className={`status status-${document.status}`}>{document.status === "ready" ? <CheckCircle2 size={14} /> : document.status === "error" ? <AlertCircle size={14} /> : <LoaderCircle className="spin" size={14} />}{document.status}</span>
+    {document.status === "ready" && document.scannedPageNumbers?.length ? <button className="icon-button ocr-action" title="Run OCR on flagged pages" onClick={() => onOcr(document)} disabled={anyOcrBusy || anyRangeBusy}>{ocrBusy ? <LoaderCircle className="spin" size={16} /> : <ScanText size={16} />}</button> : null}
+    {document.status === "ready" && <button className="icon-button" title="Download extracted text" onClick={() => onExport(document)}><ArrowDownToLine size={16} /></button>}
+    <button className="icon-button danger-hover" title="Remove document" onClick={() => onRemove(document.id)}><Trash2 size={16} /></button>
+  </article>;
+}
 function EmptyState({ icon: Icon, title, body }: { icon: typeof FileText; title: string; body: string }) {
   return <div className="empty-state"><div><Icon size={22} /></div><strong>{title}</strong><p>{body}</p></div>;
 }
