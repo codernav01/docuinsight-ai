@@ -67,6 +67,16 @@ function tableRows(documents: DocumentRecord[]) {
       const headers = (hasHeader ? candidateHeader : candidateHeader.map((_, i) => `field_${i + 1}`))
         .map(normalizeHeader);
       const data = hasHeader ? consistent.slice(1) : consistent;
+      const usedHeaders = new Set<string>();
+      const stableHeaders = headers.map((header, index) => {
+        let key = ["source_document", "source_page", "extraction_method"].includes(header)
+          ? `${header}_field_${index + 1}`
+          : header;
+        if (usedHeaders.has(key)) key = `${key}_${index + 1}`;
+        usedHeaders.add(key);
+        allColumns.add(key);
+        return key;
+      });
 
       for (const cells of data) {
         const row: DatasetRow = {
@@ -74,10 +84,8 @@ function tableRows(documents: DocumentRecord[]) {
           source_page: page.pageNumber,
           extraction_method: page.extractionMethod,
         };
-        headers.forEach((header, i) => {
-          const key = allColumns.has(header) ? `${header}_${i + 1}` : header;
-          row[key] = cells[i] ?? null;
-          allColumns.add(key);
+        stableHeaders.forEach((header, i) => {
+          row[header] = cells[i] ?? null;
         });
         rows.push(row);
       }
