@@ -2,27 +2,41 @@
 
 **Turn unstructured PDF documents into structured, traceable business intelligence.**
 
-DocuInsight AI is a multi-industry document intelligence workspace. Its goal is to help analysts move from source PDFs to extracted content, structured datasets, data-quality checks, exploratory analysis, and evidence-backed business findings.
+DocuInsight AI is a browser-based document intelligence workspace. It helps users move from PDF source pages to extracted text, OCR-assisted page content, candidate structured datasets, data-quality profiling, analytics, and evidence-linked observations.
 
-> **Project status: MVP foundation.** The current release provides a browser-based workspace, PDF text extraction, local persistence, and basic document management. OCR, table extraction, dataset construction, and full analytics workflows are planned—not yet implemented.
+**Live application:** https://codernav01.github.io/docuinsight-ai/  
+**Product and engineering specification:** [docs/product-specification.md](docs/product-specification.md)  
+**Development roadmap:** [docs/development-roadmap.md](docs/development-roadmap.md)  
+**Architecture:** [docs/architecture.md](docs/architecture.md)
 
-## Product principles
+> **Current release:** browser-based MVP. OCR, dataset creation, profiling, exports, in-browser Python analytics, basic charts, and deterministic observations are present in the codebase. Their accuracy and supported document layouts are limited; see the capability notes below. A hosted multi-user AI platform is not yet available.
 
-- **Local-first privacy:** the GitHub Pages MVP processes files in the user's browser. Documents are not uploaded to a project server.
-- **Traceability:** extracted content should retain its source document and page reference.
-- **Evidence before narrative:** analytical claims must be supported by reproducible calculations and source evidence.
-- **Industry-flexible:** the roadmap covers procurement, finance, inventory, HR, logistics, supplier intelligence, and market research.
-- **Honest limitations:** scanned PDFs require OCR, and tables must be validated before they are treated as reliable datasets.
+## Current capabilities
 
-## Current MVP features
+- Multiple PDF upload and drag-and-drop.
+- Browser-side text extraction using PDF.js, preserving page numbers.
+- Low-text page flagging to identify pages that may need OCR.
+- English OCR with Tesseract.js for flagged pages.
+- Local document and dataset persistence using Dexie / IndexedDB.
+- Candidate dataset generation from extracted table-like lines or page text.
+- CSV and XLSX exports.
+- Data profiling: missing values, uniqueness, numeric summaries, and potential duplicate rows.
+- On-demand browser Python runtime for Pandas / NumPy analytics.
+- Basic Recharts visualization.
+- Deterministic data-quality and numeric-range observations with source references and limitations.
 
-- Multiple PDF selection and drag-and-drop upload.
-- PDF validation and a 10 MB per-file guardrail.
-- Browser-side text extraction using PDF.js.
-- Page count and low-text-page detection to flag likely scanned pages.
-- Local document metadata and extracted text persistence using IndexedDB (Dexie).
-- Document search, deletion, and extracted-text download.
-- Initial dataset profiling utilities for missingness, uniqueness, numeric summaries, and duplicate rows.
+## Important capability boundaries
+
+- Low-text detection is a heuristic; it does not prove a page is scanned.
+- OCR output can contain recognition errors. Review it against the source PDF.
+- Current table structuring is heuristic and based on PDF.js line/cell layout. It is not a universal table extraction engine and may not correctly reconstruct merged cells, multi-page tables, complex layouts, or scanned tables.
+- Numeric parsing and profiling are exploratory aids, not a substitute for domain-specific validation.
+- Current insights are deterministic descriptive observations, not an LLM-based document chatbot, predictive model, or verified business recommendation engine.
+- Python analytics run in the browser; the first run may download a runtime and packages and requires a capable device/network.
+- Each PDF has a 10 MB per-file UI limit. Browser memory and device performance may impose lower practical limits.
+- Data is stored in the current browser profile. Clearing site data can remove the workspace.
+- The static application has no hosted user accounts, shared cloud workspaces, server-side jobs, or tenant-isolated document storage.
+- Do not upload confidential or regulated material to a public demonstration without organizational approval.
 
 ## Technology
 
@@ -30,11 +44,12 @@ DocuInsight AI is a multi-industry document intelligence workspace. Its goal is 
 |---|---|
 | Frontend | React, TypeScript, Vite |
 | PDF text extraction | PDF.js |
+| OCR | Tesseract.js (English in current implementation) |
 | Browser persistence | Dexie / IndexedDB |
-| Analytics utilities | TypeScript (Python/Pyodide integration planned) |
-| Visualization | Recharts (planned UI integration) |
-| Spreadsheet export | SheetJS (utilities scaffolded) |
-| Hosting and CI/CD | GitHub Actions, GitHub Pages |
+| Analytics | TypeScript utilities; browser Python runtime with Pandas / NumPy |
+| Visualization | Recharts |
+| Spreadsheet export | SheetJS |
+| Hosting | GitHub Pages |
 
 ## Run locally
 
@@ -42,79 +57,45 @@ Requirements: Node.js 20.19+ or 22.12+ and npm.
 
 ```bash
 npm install
-npm run dev
-```
-
-Create and preview a production build:
-
-```bash
 npm run typecheck
 npm run build
-npm run preview
+npm run dev
 ```
 
 ## GitHub Pages deployment
 
 The Vite base path is configured for:
 
-**https://codernav01.github.io/docuinsight-ai/**
+https://codernav01.github.io/docuinsight-ai/
 
-1. Open repository **Settings → Pages**.
-2. Set **Build and deployment → Source** to **GitHub Actions**.
-3. Push changes to `main`, or run the deployment workflow manually from the Actions tab.
-4. Inspect the workflow run for build and deployment status.
+The repository includes a GitHub Actions deployment workflow at `.github/workflows/deploy.yml`. GitHub Pages must use **GitHub Actions** as its deployment source. The deployment workflow currently runs on pushes to `main`, not on feature branches.
 
-## Important limitations
+## Product direction
 
-- Text-based PDF extraction only; OCR is not implemented.
-- A low-text page is a heuristic flag, not proof that a page is scanned.
-- Reliable PDF table extraction and conversion into structured business records are not yet implemented.
-- The current interface limits each PDF to 10 MB. Actual capacity also depends on browser memory and device performance.
-- Data is stored in the current browser profile. Clearing site data can remove the saved workspace.
-- The static site does not provide user accounts, server-side jobs, shared workspaces, or unlimited cloud processing.
-- The first implementation stores extracted text and metadata, not the original PDF binary.
-- Users should not upload confidential or regulated documents to a public demonstration environment without their organization's approval.
+The longer-term goal is to support a complete, reviewable workflow:
 
-## Roadmap
+```text
+PDFs
+  -> page-wise text extraction and OCR
+  -> table / content extraction with source lineage
+  -> reviewed structured datasets
+  -> data quality and approved transformations
+  -> reproducible Python analytics
+  -> BI dashboards
+  -> evidence-grounded document Q&A
+  -> findings and recommendations
+  -> executive PDF / Excel reports
+```
 
-### Phase 1 — PDF foundation
-- [x] Multi-file PDF upload interface
-- [x] Browser-side text extraction
-- [x] Page-level text extraction results
-- [x] Local document metadata and text persistence
-- [ ] OCR pipeline for scanned pages
-- [ ] Extraction cancellation and richer error recovery
-
-### Phase 2 — Structured data
-- [ ] PDF table detection and extraction
-- [ ] Column mapping and schema suggestions
-- [ ] Date, currency, unit, and numeric normalization
-- [ ] Page-level source lineage for extracted records
-- [ ] Validated CSV and Excel dataset exports
-
-### Phase 3 — Analytics
-- [ ] Dataset creation and preview UI
-- [ ] Missing-value, duplicate, and type validation
-- [ ] EDA and statistical summaries
-- [ ] Industry-specific metrics and validation rules
-- [ ] Reproducible analysis runs and charts
-
-### Phase 4 — Business intelligence
-- [ ] Evidence-backed finding generation
-- [ ] Risk and opportunity identification
-- [ ] Recommendations linked to supporting records
-- [ ] Executive report export
-- [ ] Example case studies and evaluation datasets
-
-See [the development roadmap](docs/development-roadmap.md) and [architecture notes](docs/architecture.md).
+The detailed target requirements, architecture, proposed data model, API contracts, development phases, and acceptance criteria are documented in [docs/product-specification.md](docs/product-specification.md).
 
 ## Security and data handling
 
-The current MVP requires no API keys or backend secrets. Never commit private business PDFs, credentials, or API keys to this public repository. Browser-local processing reduces server-side data exposure, but it is not a substitute for a security review before handling sensitive organizational information.
+The current MVP does not require API keys or a project backend. Never commit credentials, private business PDFs, or API keys to this public repository. Before adding hosted AI or cloud processing, implement server-side secret management, user consent, access control, private storage, retention/deletion controls, auditability, and tenant isolation.
 
 ## Contributing
 
-Issues and pull requests are welcome. Please include safe-to-share sample files, reproduction steps, expected behaviour, and actual behaviour.
+Issues and pull requests are welcome. Include safe-to-share sample documents, clear reproduction steps, expected behaviour, actual behaviour, and screenshots/logs with sensitive information removed.
 
 ## License
 
