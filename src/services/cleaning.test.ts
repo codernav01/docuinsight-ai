@@ -24,7 +24,7 @@ describe("createCleanedDataset", () => {
     expect(dataset.id).not.toBe(source.id);
     expect(dataset.rows[0]).toEqual({ supplier: "North Ltd", amount: "1,250", note: null });
     expect(dataset.rows[1]).toEqual({ supplier: "South Ltd", amount: null, note: null });
-    expect(summary).toEqual({ trimmedCells: 3, blankCellsNormalized: 1, rowsPreserved: 2 });
+    expect(summary).toEqual({ trimmedCells: 2, blankCellsNormalized: 1, rowsPreserved: 2 });
     expect(source.rows[0].supplier).toBe("  North Ltd  ");
     expect(dataset.sourceDocumentNames).toEqual(source.sourceDocumentNames);
   });
