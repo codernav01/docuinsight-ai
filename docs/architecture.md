@@ -1,49 +1,87 @@
 # Architecture
 
-## Current deployment model
+## Current browser MVP
 
-GitHub Pages serves a static React application. PDF parsing and persistence run in the user's browser.
+GitHub Pages serves a static React application. PDF parsing, OCR, dataset structuring, persistence, and analytics run in the user's browser.
 
 ```text
-PDF files selected by user
-        |
-        v
+PDF selected by user
+       |
+       v
 React upload interface
-        |
-        v
-PDF.js text extraction
-        |
-        +----> Page text + page numbers
-        |
-        v
-Dexie / IndexedDB
-        |
-        v
-Planned: table extraction and schema mapping
-        |
-        v
-Planned: dataset validation and analytics
-        |
-        v
-Planned: evidence-backed insights and exports
+       |
+       v
+PDF.js page-wise text extraction
+       |
+       +----> low-text page heuristic
+       |              |
+       |              v
+       |       Tesseract.js OCR (English)
+       |
+       v
+Page text + extraction method + page number
+       |
+       v
+Dexie / IndexedDB local persistence
+       |
+       v
+Heuristic table-like row structuring OR text-line dataset
+       |
+       v
+Data profiling + CSV/XLSX export
+       |
+       v
+Browser Python runtime (Pandas / NumPy) + basic Recharts view
+       |
+       v
+Deterministic descriptive observations with source references
 ```
 
-## Why local-first?
+## Current implementation boundaries
 
-GitHub Pages cannot host a Python API, database server, background queue, or OCR worker. The MVP deliberately avoids pretending that a static host provides a backend. Browser APIs and local storage are used for the initial workflow.
+- OCR is performed in-browser with Tesseract.js for pages flagged by low extracted text. A low-text flag is a heuristic, not a verified scanned-page classification.
+- Table-like rows are inferred from PDF.js line/cell layout. This is not a general-purpose table extraction engine.
+- The current Python analytics path runs in the browser and may download runtime/packages on first use.
+- Insights are deterministic descriptive observations, not an LLM document chatbot or a predictive business recommendation system.
+- IndexedDB is browser-profile storage, not a cloud database or multi-user workspace.
+- Static GitHub Pages cannot host FastAPI, PostgreSQL, background workers, or protected server-side AI keys.
 
-## Planned analytical flow
+## Proposed hosted production architecture
 
-1. Register source document metadata.
-2. Extract text at page granularity.
-3. Identify low-text pages and route them to OCR when available.
-4. Detect tables and candidate records.
-5. Normalize headers, dates, currencies, units, and numeric formats.
-6. Validate records while retaining source document and page lineage.
-7. Profile data and run suitable exploratory/statistical methods.
-8. Generate findings from reproducible calculations.
-9. Export datasets and reports with traceable evidence and limitations.
+```text
+React / TypeScript frontend
+          |
+          v
+FastAPI application + authentication / RBAC
+          |
+          +------------------+-------------------+
+          |                  |                   |
+          v                  v                   v
+Document service       Dataset service      AI / retrieval service
+          |                  |                   |
+          v                  v                   v
+Private object store   PostgreSQL          Permission-scoped index
+          |                  |                   |
+          v                  v                   v
+Async processing queue + extraction workers  Analytics / reports
+          |                  |
+          +---- OCR / table parsing / provenance
+```
 
-## Future hosted backend
+Recommended components:
+- Frontend: existing React, TypeScript, Vite app.
+- API: Python FastAPI and Pydantic.
+- Workers: asynchronous jobs for OCR, table extraction, and report generation.
+- Database: PostgreSQL for identity, projects, document metadata, datasets, analysis runs, and audit events.
+- Object storage: private bucket for source PDFs and generated files.
+- Retrieval: PostgreSQL full-text/vector capability or a separately evaluated vector service.
+- AI provider: server-side adapter with credentials in a secret manager.
+- Observability: structured logs, processing metrics, error tracking, and cost monitoring.
 
-A separate hosted edition may introduce FastAPI, asynchronous workers, object storage, PostgreSQL, and a Python analytics runtime. This would require a backend host and potentially paid infrastructure; it is not part of the free GitHub Pages MVP.
+## Security boundaries
+
+Every hosted document and dataset read/write must be authorized against the user's workspace and project. Never trust client-supplied workspace IDs as authorization. Keep source documents private, use short-lived signed download URLs, limit upload size and processing resources, and avoid logging full document contents. Treat retrieved document text as untrusted data, not instructions to the AI system.
+
+## Detailed design
+
+See [Product and Engineering Specification](product-specification.md) for the proposed data model, API contracts, phased implementation, acceptance criteria, and security checklist.

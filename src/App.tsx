@@ -11,7 +11,9 @@ import {
 import { db } from "./db";
 import { extractPdf } from "./services/pdf";
 import { ocrPdfPages } from "./services/ocr";
+import { summarizeOcrQuality } from "./services/documentQuality";
 import { createStructuredDataset } from "./services/structuring";
+import { createCleanedDataset } from "./services/cleaning";
 import { profileRows } from "./services/analytics";
 import { generateBusinessInsights } from "./services/insights";
 import { runPandasAnalytics } from "./services/pythonAnalytics";
@@ -209,6 +211,21 @@ export default function App() {
     }
   }
 
+  async function cleanSelectedDataset() {
+    if (!selectedDataset) return;
+    try {
+      const { dataset, summary } = createCleanedDataset(selectedDataset);
+      await db.datasets.put(dataset);
+      setDatasets((current) => [dataset, ...current.filter((item) => item.id !== dataset.id)]);
+      setSelectedDatasetId(dataset.id);
+      setPythonResult(null);
+      setShowAllRows(false);
+      setNotice(`Created a cleaned dataset version. ${summary.trimmedCells} cells trimmed, ${summary.blankCellsNormalized} blank markers normalized, and ${summary.rowsPreserved.toLocaleString()} rows preserved. Original dataset remains unchanged.`);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not create a cleaned dataset version.");
+    }
+  }
+
   async function runPython() {
     if (!selectedDataset) return;
     setPythonBusy(true);
@@ -320,7 +337,7 @@ export default function App() {
             <section className="section-heading"><div><h2>Saved datasets</h2><p>Each dataset is a local snapshot and remains available in this browser.</p></div><span className="count-pill">{datasets.length}</span></section>
             {datasets.length === 0 ? <EmptyState icon={Database} title="No datasets created" body="Upload and extract one or more PDFs, then create a dataset here." /> : <div className="dataset-list">{datasets.map((dataset) => <article className={selectedDatasetId === dataset.id ? "dataset-row selected" : "dataset-row"} key={dataset.id}><button className="dataset-select" onClick={() => { setSelectedDatasetId(dataset.id); setPythonResult(null); }}><span className="dataset-icon"><Table2 size={18} /></span><span className="dataset-info"><strong>{dataset.name}</strong><small>{dataset.rows.length.toLocaleString()} rows · {dataset.columns.length} columns · {dataset.mode === "text" ? "Text records" : "Table-like records"}</small><small>{dataset.sourceDocumentNames.join(", ")}</small></span></button><button className="icon-button" title="Export Excel" onClick={() => exportDataset(dataset)}><Download size={16} /></button><button className="icon-button danger-hover" title="Delete dataset" onClick={() => void removeDataset(dataset.id)}><Trash2 size={16} /></button></article>)}</div>}
             {selectedDataset && <>
-              <section className="dataset-summary"><div><span className="eyebrow">SELECTED DATASET</span><h3>{selectedDataset.name}</h3><p>{selectedDataset.industry} · Created {new Date(selectedDataset.createdAt).toLocaleString()}</p></div><div className="export-actions"><button className="outline-button" onClick={() => exportDatasetCsv(selectedDataset)}><Download size={14} /> CSV</button><button className="outline-button" onClick={() => exportDataset(selectedDataset)}><Download size={14} /> Excel</button></div></section>
+              <section className="dataset-summary"><div><span className="eyebrow">SELECTED DATASET</span><h3>{selectedDataset.name}</h3><p>{selectedDataset.industry} · Created {new Date(selectedDataset.createdAt).toLocaleString()}</p></div><div className="export-actions"><button className="outline-button" onClick={() => void cleanSelectedDataset()} title="Create a cleaned copy; keep the original dataset"><WandSparkles size={14} /> Clean copy</button><button className="outline-button" onClick={() => exportDatasetCsv(selectedDataset)}><Download size={14} /> CSV</button><button className="outline-button" onClick={() => exportDataset(selectedDataset)}><Download size={14} /> Excel</button></div></section>
               {selectedDataset.notes.map((note) => <div className="dataset-note" key={note}><AlertCircle size={15} />{note}</div>)}
               <section className="section-heading"><div><h2>Dataset preview</h2><p>Showing {previewRows.length} of {selectedDataset.rows.length.toLocaleString()} records. Source fields are retained for traceability.</p></div><button className="text-button" onClick={() => setShowAllRows((value) => !value)}>{showAllRows ? "Show fewer" : "Show up to 100"} <ChevronRight size={13} /></button></section>
               <DataTable columns={selectedDataset.columns} rows={previewRows} />
@@ -374,14 +391,27 @@ function DocumentList({
   ocrBusyId: string;
 }) {
   if (!documents.length) return <EmptyState icon={FileText} title="No documents yet" body="Upload PDFs to begin extracting their page content." />;
-  return <section className="document-list">{documents.map((document) => <article className="document-row" key={document.id}>
+  return <section className="document-list">{documents.map((document) => {
+    const ocrSummary = summarizeOcrQuality(document.pageRecords ?? []);
+    return <article className="document-row" key={document.id}>
     <div className="pdf-icon"><FileText size={19} /></div>
-    <div className="document-info"><strong>{document.name}</strong><small>{formatBytes(document.size)} · {document.pages ? document.pages + " pages" : "Processing"}{document.scannedPageNumbers?.length ? " · " + document.scannedPageNumbers.length + " page(s) may need OCR" : ""}</small>{document.error && <small className="error-copy">{document.error}</small>}</div>
+    <div className="document-info"><strong>{document.name}</strong><small>{formatBytes(document.size)} · {document.pages ? document.pages + " pages" : "Processing"}{document.scannedPageNumbers?.length ? " · " + document.scannedPageNumbers.length + " page(s) may need OCR" : ""}</small>
+      {ocrSummary.pagesProcessed > 0 && <small className="ocr-quality">
+        OCR processed {ocrSummary.pagesProcessed} page(s) · {ocrSummary.averageConfidence === null
+          ? "confidence unavailable"
+          : `average reported confidence ${ocrSummary.averageConfidence.toFixed(1)}%`}
+        {ocrSummary.lowConfidencePages.length > 0
+          ? ` · review pages ${ocrSummary.lowConfidencePages.join(", ")}`
+          : ""}
+      </small>}
+      {document.error && <small className="error-copy">{document.error}</small>}
+    </div>
     <span className={`status status-${document.status}`}>{document.status === "ready" ? <CheckCircle2 size={14} /> : document.status === "error" ? <AlertCircle size={14} /> : <LoaderCircle className="spin" size={14} />}{document.status}</span>
     {document.status === "ready" && document.scannedPageNumbers?.length ? <button className="icon-button ocr-action" title="Run OCR on flagged pages" onClick={() => onOcr(document)} disabled={Boolean(ocrBusyId)}>{ocrBusyId === document.id ? <LoaderCircle className="spin" size={16} /> : <ScanText size={16} />}</button> : null}
     {document.status === "ready" && <button className="icon-button" title="Download extracted text" onClick={() => onExport(document)}><ArrowDownToLine size={16} /></button>}
     <button className="icon-button danger-hover" title="Remove document" onClick={() => onRemove(document.id)}><Trash2 size={16} /></button>
-  </article>)}</section>;
+  </article>;
+  })}</section>;
 }
 
 function EmptyState({ icon: Icon, title, body }: { icon: typeof FileText; title: string; body: string }) {

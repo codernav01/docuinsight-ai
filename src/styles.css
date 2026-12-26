@@ -113,3 +113,7 @@ button:disabled{opacity:.58;cursor:not-allowed}
 .limitation svg{flex:0 0 14px;margin-top:1px}
 @media(max-width:1050px){.workflow-grid{grid-template-columns:repeat(2,1fr)}.analytics-metrics{grid-template-columns:repeat(2,1fr)}.analysis-grid{grid-template-columns:1fr}.insights-list{grid-template-columns:1fr}}
 @media(max-width:650px){.workflow-grid{grid-template-columns:1fr 1fr}.dataset-builder{grid-template-columns:1fr}.dataset-summary,.insight-summary{align-items:flex-start;flex-direction:column}.analytics-metrics{grid-template-columns:repeat(2,1fr)}.insight-card{padding:12px}.workflow-card{min-height:190px;padding:12px}.workflow-card p{font-size:8px}.profile-table-head,.profile-table-row{grid-template-columns:1.2fr .65fr .7fr .8fr .7fr .8fr}}
+
+
+/* OCR quality signals; confidence is a review cue, not an accuracy guarantee. */
+.document-info .ocr-quality{color:#c6b8f5;font-size:9px;line-height:1.45;white-space:normal}
