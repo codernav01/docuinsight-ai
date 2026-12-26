@@ -11,6 +11,7 @@ import {
 import { db } from "./db";
 import { extractPdf } from "./services/pdf";
 import { ocrPdfPages } from "./services/ocr";
+import { summarizeOcrQuality } from "./services/documentQuality";
 import { createStructuredDataset } from "./services/structuring";
 import { profileRows } from "./services/analytics";
 import { generateBusinessInsights } from "./services/insights";
@@ -374,14 +375,27 @@ function DocumentList({
   ocrBusyId: string;
 }) {
   if (!documents.length) return <EmptyState icon={FileText} title="No documents yet" body="Upload PDFs to begin extracting their page content." />;
-  return <section className="document-list">{documents.map((document) => <article className="document-row" key={document.id}>
+  return <section className="document-list">{documents.map((document) => {
+    const ocrSummary = summarizeOcrQuality(document.pageRecords ?? []);
+    return <article className="document-row" key={document.id}>
     <div className="pdf-icon"><FileText size={19} /></div>
-    <div className="document-info"><strong>{document.name}</strong><small>{formatBytes(document.size)} · {document.pages ? document.pages + " pages" : "Processing"}{document.scannedPageNumbers?.length ? " · " + document.scannedPageNumbers.length + " page(s) may need OCR" : ""}</small>{document.error && <small className="error-copy">{document.error}</small>}</div>
+    <div className="document-info"><strong>{document.name}</strong><small>{formatBytes(document.size)} · {document.pages ? document.pages + " pages" : "Processing"}{document.scannedPageNumbers?.length ? " · " + document.scannedPageNumbers.length + " page(s) may need OCR" : ""}</small>
+      {ocrSummary.pagesProcessed > 0 && <small className="ocr-quality">
+        OCR processed {ocrSummary.pagesProcessed} page(s) · {ocrSummary.averageConfidence === null
+          ? "confidence unavailable"
+          : `average reported confidence ${ocrSummary.averageConfidence.toFixed(1)}%`}
+        {ocrSummary.lowConfidencePages.length > 0
+          ? ` · review pages ${ocrSummary.lowConfidencePages.join(", ")}`
+          : ""}
+      </small>}
+      {document.error && <small className="error-copy">{document.error}</small>}
+    </div>
     <span className={`status status-${document.status}`}>{document.status === "ready" ? <CheckCircle2 size={14} /> : document.status === "error" ? <AlertCircle size={14} /> : <LoaderCircle className="spin" size={14} />}{document.status}</span>
     {document.status === "ready" && document.scannedPageNumbers?.length ? <button className="icon-button ocr-action" title="Run OCR on flagged pages" onClick={() => onOcr(document)} disabled={Boolean(ocrBusyId)}>{ocrBusyId === document.id ? <LoaderCircle className="spin" size={16} /> : <ScanText size={16} />}</button> : null}
     {document.status === "ready" && <button className="icon-button" title="Download extracted text" onClick={() => onExport(document)}><ArrowDownToLine size={16} /></button>}
     <button className="icon-button danger-hover" title="Remove document" onClick={() => onRemove(document.id)}><Trash2 size={16} /></button>
-  </article>)}</section>;
+  </article>;
+  })}</section>;
 }
 
 function EmptyState({ icon: Icon, title, body }: { icon: typeof FileText; title: string; body: string }) {
