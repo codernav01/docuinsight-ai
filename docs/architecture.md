@@ -1,49 +1,51 @@
 # Architecture
 
-## Current deployment model
+## Browser application
 
-GitHub Pages serves a static React application. PDF parsing and persistence run in the user's browser.
+The React + TypeScript application is hosted as a static GitHub Pages site. PDF.js extracts text with page numbers. Tesseract.js handles pages flagged as image-based. Dexie stores document records, extracted text, original PDF blobs and generated datasets in the current browser profile.
+
+Structured dataset generation is heuristic and intended for analyst review, not guaranteed table reconstruction. Profiling and deterministic findings are computed from the resulting rows. Pyodide runs Pandas and NumPy in-browser when requested.
+
+## Optional hosted AI API
+
+The FastAPI service is separate from GitHub Pages.
 
 ```text
-PDF files selected by user
-        |
-        v
-React upload interface
-        |
-        v
-PDF.js text extraction
-        |
-        +----> Page text + page numbers
-        |
-        v
-Dexie / IndexedDB
-        |
-        v
-Planned: table extraction and schema mapping
-        |
-        v
-Planned: dataset validation and analytics
-        |
-        v
-Planned: evidence-backed insights and exports
+React UI
+  |  explicit upload of PDF + extracted/OCR page records
+  v
+FastAPI + shared Bearer token
+  |
+  +--> size / signature / page / text validation
+  |
+  +--> source-page text chunking
+  |
+  +--> PostgreSQL document and chunk records
+  |         |
+  |         +--> optional embedding arrays stored as JSON
+  |
+  +--> retrieval (cosine score when vectors exist; lexical fallback)
+            |
+            +--> OpenAI Responses API --> cited DocuChat answer
+            +--> OpenAI Responses API --> cited Markdown report
 ```
 
-## Why local-first?
+The embedding arrays currently use SQLAlchemy JSON storage and an application-side cosine scan. This is intentionally a portable starter, not a pgvector implementation. A production high-volume deployment should use pgvector or a managed vector database, migrations, and indexed nearest-neighbour search.
 
-GitHub Pages cannot host a Python API, database server, background queue, or OCR worker. The MVP deliberately avoids pretending that a static host provides a backend. Browser APIs and local storage are used for the initial workflow.
+## Security boundary
 
-## Planned analytical flow
+The API currently uses one shared Bearer token. It protects routes from unauthenticated access but does not provide individual user identity or tenant isolation. Every token holder accesses the same document collection. Use only for a private owner/trusted-team environment until proper per-user authentication, authorization, tenant-scoped queries, rate limits, audit logs and secret rotation are added.
 
-1. Register source document metadata.
-2. Extract text at page granularity.
-3. Identify low-text pages and route them to OCR when available.
-4. Detect tables and candidate records.
-5. Normalize headers, dates, currencies, units, and numeric formats.
-6. Validate records while retaining source document and page lineage.
-7. Profile data and run suitable exploratory/statistical methods.
-8. Generate findings from reproducible calculations.
-9. Export datasets and reports with traceable evidence and limitations.
+The browser asks the user to enter the token and holds it only in component memory; it is transmitted to the API on requests. It is not stored in local storage or bundled into the frontend. Never distribute the shared token to anonymous users.
 
-## Future hosted backend
+## Data handling
 
-A separate hosted edition may introduce FastAPI, asynchronous workers, object storage, PostgreSQL, and a Python analytics runtime. This would require a backend host and potentially paid infrastructure; it is not part of the free GitHub Pages MVP.
+- Local documents and datasets remain in IndexedDB until the user explicitly uploads a document to the hosted API.
+- The API persists document metadata, page numbers, extracted text chunks and optional embeddings.
+- The API does not retain the original PDF binary.
+- Local deletion and hosted deletion are separate operations.
+- OCR quality and table structure need human validation against the source PDF.
+
+## Production architecture work still required
+
+Per-user identity and access control, tenant scoping, encrypted object storage, pgvector, background processing, malware scanning, upload quotas, provider rate limits, usage metering, structured audit events, retention/deletion policies, automated database migrations, backup/restore drills, monitoring, TLS, and a formal security review.

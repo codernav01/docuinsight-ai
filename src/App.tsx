@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity, AlertCircle, ArrowDownToLine, ArrowRight, BarChart3,
-  CheckCircle2, ChevronRight, CircleHelp, Database, Download, Eye, FileSearch,
+  CheckCircle2, ChevronRight, CircleHelp, Database, Download, Eye, FileSearch, Bot,
   FileText, Files, FolderOpen, LayoutDashboard, LoaderCircle, Plus, Search,
   ShieldCheck, Sparkles, Table2, Trash2, Upload, WandSparkles, X, ScanText,
 } from "lucide-react";
@@ -9,6 +9,8 @@ import {
   Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
 import { db } from "./db";
+import AIAssistant from "./components/AIAssistant";
+import "./styles-ai.css";
 import { extractPdf } from "./services/pdf";
 import { ocrPdfPages } from "./services/ocr";
 import { createStructuredDataset } from "./services/structuring";
@@ -21,7 +23,7 @@ import type {
   StructuredDatasetRecord,
 } from "./types";
 
-type ViewName = "Overview" | "Documents" | "Data workspace" | "Analytics" | "Insights";
+type ViewName = "Overview" | "Documents" | "Data workspace" | "Analytics" | "Insights" | "AI Assistant";
 
 const navigation: { label: ViewName; icon: typeof LayoutDashboard }[] = [
   { label: "Overview", icon: LayoutDashboard },
@@ -29,6 +31,7 @@ const navigation: { label: ViewName; icon: typeof LayoutDashboard }[] = [
   { label: "Data workspace", icon: Database },
   { label: "Analytics", icon: BarChart3 },
   { label: "Insights", icon: Sparkles },
+  { label: "AI Assistant", icon: Bot },
 ];
 
 const formatBytes = (bytes: number) => bytes < 1024 * 1024
@@ -356,6 +359,8 @@ export default function App() {
               <div className="hint-panel"><AlertCircle size={18} /><div><strong>Read before acting</strong><p>These are deterministic observations, not an AI consultant or an automatically validated business recommendation. Confirm every important value, unit, period, and assumption in the source PDF.</p></div></div>
             </>}
           </>}
+
+          {activeView === "AI Assistant" && <AIAssistant documents={readyDocuments} />}
 
           <footer><span>DOCUINSIGHT AI <i /> BUILT FOR PRACTICAL BUSINESS INTELLIGENCE</span><a href="https://github.com/codernav01/docuinsight-ai" target="_blank" rel="noreferrer">Project repository <ArrowRight size={13} /></a></footer>
         </div>

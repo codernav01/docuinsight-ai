@@ -7,3 +7,10 @@ dist
 *.log
 coverage
 .vite
+
+# Python API runtime files
+*.db
+__pycache__/
+.pytest_cache/
+.venv/
+venv/

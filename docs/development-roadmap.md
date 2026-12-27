@@ -1,38 +1,41 @@
 # Development roadmap
 
-## Milestone 1 — Reliable PDF workspace
+## Existing browser foundation
 
-- Validate PDFs and support multi-file selection.
-- Extract page text and preserve page numbers.
-- Detect likely scanned pages without mislabelling them as successfully OCR'd.
-- Persist document metadata and extracted text locally.
-- Add error states, retries, and safe deletion.
+- [x] Multi-PDF upload, validation and PDF.js extraction
+- [x] Scanned-page detection and Tesseract.js OCR option
+- [x] Local IndexedDB workspace
+- [x] Heuristic dataset structuring with source document/page metadata
+- [x] Type inference, missingness, duplicates and descriptive profiling
+- [x] In-browser Pandas / NumPy analysis using Pyodide
+- [x] Recharts visualisation, deterministic evidence-backed findings and exports
 
-## Milestone 2 — From pages to datasets
+## Hosted AI foundation on the upgrade branch
 
-- Extract tables where structure can be reliably recovered.
-- Let the user map source columns to a dataset schema.
-- Normalize date, currency, percentage, quantity, and unit fields.
-- Flag ambiguous values for human review.
-- Preserve source file, page, table, and row references.
-- Export validated data to CSV and XLSX.
+- [x] FastAPI backend and PostgreSQL schema
+- [x] Protected document upload/list/delete endpoints
+- [x] PDF/page-text validation and duplicate fingerprinting
+- [x] Page-aware text chunking
+- [x] Optional OpenAI embedding generation
+- [x] Application-side cosine retrieval and lexical fallback
+- [x] Grounded DocuChat with page citations
+- [x] Executive Markdown report generator
+- [x] React AI Assistant screen and explicit local-to-cloud upload
+- [x] Docker Compose development setup
+- [x] Backend unit tests and CI workflow
 
-## Milestone 3 — Analytics
+## Before a public SaaS release
 
-- Data dictionary and schema summary.
-- Missingness, duplicates, invalid types, and outlier checks.
-- Descriptive statistics, distributions, trends, and group comparisons.
-- Appropriate inferential statistics with assumptions and caveats.
-- Charts and downloadable analytical summaries.
+- [ ] Individual login, role-based access, tenant isolation and user-scoped documents
+- [ ] pgvector / managed vector database and indexed retrieval
+- [ ] Database migrations and schema versioning
+- [ ] Persistent original-file storage and malware scanning
+- [ ] OCR/table-extraction worker queue, retry and cancellation
+- [ ] Advanced table detection, column mapping and validation review
+- [ ] AI evaluation datasets, grounding tests and regression suite
+- [ ] Usage limits, provider cost controls, rate limiting and audit trails
+- [ ] Encryption, key rotation, retention and deletion workflows
+- [ ] Monitoring, backups, restore tests and incident response
+- [ ] External penetration/security review and production smoke tests
 
-## Milestone 4 — Business intelligence
-
-- Industry-specific metric definitions and validation rules.
-- Evidence-backed findings, risks, and opportunities.
-- Recommendations connected to supporting evidence.
-- Executive report export.
-- Demo workspaces and reproducibility tests.
-
-## Release discipline
-
-A feature is not complete merely because a screen exists. Each milestone must include working behaviour, tests or reproducible manual checks, documented limitations, and a successful production build.
+Do not mark a capability complete merely because an interface or API endpoint exists. Validate it against representative documents, failure cases and real hosting before release.

@@ -1,42 +1,77 @@
 # DocuInsight AI
 
-**Turn unstructured PDF documents into structured, traceable business intelligence.**
+**Transform PDFs into structured, traceable business intelligence.**
 
-DocuInsight AI is a multi-industry document intelligence workspace. Its goal is to help analysts move from source PDFs to extracted content, structured datasets, data-quality checks, exploratory analysis, and evidence-backed business findings.
+DocuInsight AI combines a local-first PDF analytics workspace with an optional hosted AI API for document-grounded Q&A and report drafting.
 
-> **Project status: MVP foundation.** The current release provides a browser-based workspace, PDF text extraction, local persistence, and basic document management. OCR, table extraction, dataset construction, and full analytics workflows are planned—not yet implemented.
+> **Release status: full-stack development foundation.** The browser MVP and a single-owner hosted AI backend are implemented on the upgrade branch. This is not yet a production multi-user SaaS release.
 
-## Product principles
+## What works in the browser
 
-- **Local-first privacy:** the GitHub Pages MVP processes files in the user's browser. Documents are not uploaded to a project server.
-- **Traceability:** extracted content should retain its source document and page reference.
-- **Evidence before narrative:** analytical claims must be supported by reproducible calculations and source evidence.
-- **Industry-flexible:** the roadmap covers procurement, finance, inventory, HR, logistics, supplier intelligence, and market research.
-- **Honest limitations:** scanned PDFs require OCR, and tables must be validated before they are treated as reliable datasets.
+- Multi-PDF upload, PDF validation and a 10 MB per-file guardrail.
+- PDF.js page-level text extraction and scanned-page detection.
+- Optional Tesseract.js OCR for image-based pages.
+- Local document and dataset persistence with Dexie / IndexedDB.
+- Heuristic conversion of PDF text into reviewable table-like rows or text records, retaining source document and page metadata.
+- Data-quality profiling, descriptive statistics, and on-demand Pandas + NumPy analytics through Pyodide.
+- Recharts visualisations and deterministic, evidence-backed findings.
+- CSV, Excel, extracted-text, and Markdown insight exports.
 
-## Current MVP features
+The browser workspace works without a backend or AI API key. Its data remains in the current browser profile.
 
-- Multiple PDF selection and drag-and-drop upload.
-- PDF validation and a 10 MB per-file guardrail.
-- Browser-side text extraction using PDF.js.
-- Page count and low-text-page detection to flag likely scanned pages.
-- Local document metadata and extracted text persistence using IndexedDB (Dexie).
-- Document search, deletion, and extracted-text download.
-- Initial dataset profiling utilities for missingness, uniqueness, numeric summaries, and duplicate rows.
+## Hosted AI foundation (optional)
 
-## Technology
+The upgrade adds a FastAPI service with:
 
-| Layer | Technology |
-|---|---|
-| Frontend | React, TypeScript, Vite |
-| PDF text extraction | PDF.js |
-| Browser persistence | Dexie / IndexedDB |
-| Analytics utilities | TypeScript (Python/Pyodide integration planned) |
-| Visualization | Recharts (planned UI integration) |
-| Spreadsheet export | SheetJS (utilities scaffolded) |
-| Hosting and CI/CD | GitHub Actions, GitHub Pages |
+- PDF ingestion with file signature, size, page and extracted-text limits.
+- Reuse of browser-extracted/OCR page text, preserving page references.
+- Overlap-aware text chunking and duplicate-file detection using SHA-256.
+- Optional OpenAI embeddings; lexical retrieval fallback when embeddings are unavailable.
+- Cosine-similarity ranking of stored embeddings.
+- Grounded DocuChat Q&A and Markdown executive report generation using the OpenAI Responses API.
+- Source citations containing document names and page numbers.
+- Bearer-token protection for document listing, upload, deletion, chat and report endpoints.
+- PostgreSQL persistence (SQLite is available for lightweight local development).
+- Docker Compose setup and backend unit tests.
 
-## Run locally
+Embeddings are currently stored as JSON arrays in PostgreSQL and ranked in application code. This is **not pgvector** and is not intended for large-scale vector search. The backend stores extracted text chunks and metadata, not original PDF binaries.
+
+## Important scope and security limitations
+
+- Authentication is a **single shared API token** for a trusted owner/team. There are no individual accounts, roles, tenant boundaries or user-level document permissions.
+- Anyone who receives that token can read, upload, query and delete every document in that API workspace. Do not give it to public website visitors or customers.
+- The token is typed into the AI screen and kept in component memory only; it is not saved to local storage. It is still sent from the browser to the API on each request.
+- Use HTTPS, private networking, a secret manager, backups, request rate limits, logging and a security review before hosting real business documents.
+- The hosted API has no object-storage layer, background worker queue, malware scanning, audit trail, retention scheduler, SSO, per-user quotas or production-grade multi-tenant controls.
+- PDF text extraction is not a guarantee of table accuracy. Validate all extracted rows, OCR text, units and page citations against the original PDF.
+- The local browser workspace and hosted API are separate stores. Upload to the AI API is explicit; removing a local record does not automatically remove its hosted copy.
+
+## Architecture
+
+```text
+Browser (React + TypeScript + Vite)
+  PDF.js / Tesseract.js
+        |
+        +--> Dexie / IndexedDB --> structuring --> profiling / Pyodide
+        |                                   --> deterministic insights / exports
+        |
+        +--> explicit upload (PDF + page text/OCR records)
+                       |
+                       v
+             FastAPI + bearer token
+                       |
+            chunking + source page lineage
+                       |
+            embeddings (optional) / lexical fallback
+                       |
+            PostgreSQL JSON vectors + chunks
+                       |
+          retrieval --> OpenAI Responses API
+                       |
+               DocuChat / Markdown report
+```
+
+## Run the browser app
 
 Requirements: Node.js 20.19+ or 22.12+ and npm.
 
@@ -45,7 +80,7 @@ npm install
 npm run dev
 ```
 
-Create and preview a production build:
+Production build and type-check:
 
 ```bash
 npm run typecheck
@@ -53,69 +88,62 @@ npm run build
 npm run preview
 ```
 
-## GitHub Pages deployment
+## Run the API locally
 
-The Vite base path is configured for:
+Requirements: Docker Desktop / Docker Engine with Compose.
+
+1. Copy `.env.example` to `.env`.
+2. Set a long random `DOCUINSIGHT_API_TOKEN` and a strong `POSTGRES_PASSWORD`.
+3. Add an OpenAI API key if you want embedding, chat and report generation. Keep it server-side.
+4. Start the API and database:
+
+```bash
+docker compose up --build
+```
+
+API health: `http://localhost:8000/health`
+
+Interactive API reference: `http://localhost:8000/docs`
+
+Then open the frontend, navigate to **AI Assistant**, enter the backend URL and shared API token, connect, and explicitly upload a local PDF to the hosted index.
+
+### API endpoints
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/health` | Database-backed health check |
+| GET | `/api/v1/documents` | List indexed documents |
+| POST | `/api/v1/documents` | Index PDF and page records |
+| DELETE | `/api/v1/documents/{id}` | Delete document and chunks |
+| POST | `/api/v1/ai/chat` | Grounded Q&A with source citations |
+| POST | `/api/v1/ai/report` | Executive Markdown report |
+
+All `/api/v1` routes require `Authorization: Bearer <DOCUINSIGHT_API_TOKEN>`.
+
+## GitHub Pages
+
+The static site remains deployable at:
 
 **https://codernav01.github.io/docuinsight-ai/**
 
-1. Open repository **Settings → Pages**.
-2. Set **Build and deployment → Source** to **GitHub Actions**.
-3. Push changes to `main`, or run the deployment workflow manually from the Actions tab.
-4. Inspect the workflow run for build and deployment status.
+GitHub Pages hosts only the React static frontend. It does not host the FastAPI service or PostgreSQL. Set `CORS_ORIGINS` on the API to the exact deployed frontend origin (and any local development origin you need). Do not put OpenAI credentials in Vite environment variables.
 
-## Important limitations
+## Environment variables
 
-- Text-based PDF extraction only; OCR is not implemented.
-- A low-text page is a heuristic flag, not proof that a page is scanned.
-- Reliable PDF table extraction and conversion into structured business records are not yet implemented.
-- The current interface limits each PDF to 10 MB. Actual capacity also depends on browser memory and device performance.
-- Data is stored in the current browser profile. Clearing site data can remove the saved workspace.
-- The static site does not provide user accounts, server-side jobs, shared workspaces, or unlimited cloud processing.
-- The first implementation stores extracted text and metadata, not the original PDF binary.
-- Users should not upload confidential or regulated documents to a public demonstration environment without their organization's approval.
+See `.env.example`. Never commit `.env`, real API keys, production passwords or customer PDFs.
 
-## Roadmap
+## Development checks
 
-### Phase 1 — PDF foundation
-- [x] Multi-file PDF upload interface
-- [x] Browser-side text extraction
-- [x] Page-level text extraction results
-- [x] Local document metadata and text persistence
-- [ ] OCR pipeline for scanned pages
-- [ ] Extraction cancellation and richer error recovery
+```bash
+npm install --no-audit --no-fund
+npm run build
+python -m pip install -r backend/requirements.txt
+cd backend
+pytest -q
+```
 
-### Phase 2 — Structured data
-- [ ] PDF table detection and extraction
-- [ ] Column mapping and schema suggestions
-- [ ] Date, currency, unit, and numeric normalization
-- [ ] Page-level source lineage for extracted records
-- [ ] Validated CSV and Excel dataset exports
+A GitHub Actions workflow runs frontend build/type-check and backend unit tests on pushes and pull requests.
 
-### Phase 3 — Analytics
-- [ ] Dataset creation and preview UI
-- [ ] Missing-value, duplicate, and type validation
-- [ ] EDA and statistical summaries
-- [ ] Industry-specific metrics and validation rules
-- [ ] Reproducible analysis runs and charts
-
-### Phase 4 — Business intelligence
-- [ ] Evidence-backed finding generation
-- [ ] Risk and opportunity identification
-- [ ] Recommendations linked to supporting records
-- [ ] Executive report export
-- [ ] Example case studies and evaluation datasets
-
-See [the development roadmap](docs/development-roadmap.md) and [architecture notes](docs/architecture.md).
-
-## Security and data handling
-
-The current MVP requires no API keys or backend secrets. Never commit private business PDFs, credentials, or API keys to this public repository. Browser-local processing reduces server-side data exposure, but it is not a substitute for a security review before handling sensitive organizational information.
-
-## Contributing
-
-Issues and pull requests are welcome. Please include safe-to-share sample files, reproduction steps, expected behaviour, and actual behaviour.
-
-## License
+## Licence
 
 MIT. See [LICENSE](LICENSE).
