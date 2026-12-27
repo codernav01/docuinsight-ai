@@ -10,9 +10,9 @@ describe("parseNumeric", () => {
 
   it("handles accounting-style negatives and missing markers", () => {
     expect(parseNumeric("(1,200)")).toBe(-1200);
-    expect(parseNumeric("N/A")).toBeNull();
-    expect(parseNumeric("—")).toBeNull();
-    expect(parseNumeric("")).toBeNull();
+    for (const marker of ["N/A", "NA", "null", "None", "--", "—", "-", ""]) {
+      expect(parseNumeric(marker)).toBeNull();
+    }
   });
 });
 
@@ -22,7 +22,7 @@ describe("profileRows", () => {
       { supplier: "ABC Ltd", quantity: "100", amount: "₹1,000" },
       { supplier: "XYZ Ltd", quantity: "200", amount: "₹2,000" },
       { supplier: "XYZ Ltd", quantity: "200", amount: "₹2,000" },
-      { supplier: "LMN Ltd", quantity: null, amount: "₹3,000" },
+      { supplier: "LMN Ltd", quantity: "N/A", amount: "₹3,000" },
     ];
 
     const result = profileRows(rows);
@@ -40,5 +40,21 @@ describe("profileRows", () => {
     expect(result.columnCount).toBe(0);
     expect(result.missingPct).toBe(0);
     expect(result.duplicateRows).toBe(0);
+  });
+});
+
+describe("missing-value markers", () => {
+  it("counts common textual missing markers as empty cells", () => {
+    const result = profileRows([
+      { value: "N/A" },
+      { value: "null" },
+      { value: "None" },
+      { value: "--" },
+      { value: "—" },
+    ]);
+
+    expect(result.missingCells).toBe(5);
+    expect(result.columns[0]?.nonEmpty).toBe(0);
+    expect(result.columns[0]?.missingPct).toBe(100);
   });
 });
