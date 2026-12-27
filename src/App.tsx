@@ -86,59 +86,74 @@ export default function App() {
   async function handleFiles(fileList: FileList | File[]) {
     const files = Array.from(fileList);
     if (!files.length) return;
+
     setBusy(true);
     let processed = 0;
     let rejected = 0;
+    let failed = 0;
 
-    for (const file of files) {
-      if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
-        rejected += 1;
-        setNotice(`Skipped ${file.name}: only PDF files are supported.`);
-        continue;
-      }
-      if (file.size > 10 * 1024 * 1024) {
-        rejected += 1;
-        setNotice(`Skipped ${file.name}: the current browser MVP limit is 10 MB per PDF.`);
-        continue;
-      }
+    try {
+      for (const file of files) {
+        if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+          rejected += 1;
+          continue;
+        }
+        if (file.size > 10 * 1024 * 1024) {
+          rejected += 1;
+          continue;
+        }
 
-      const id = crypto.randomUUID();
-      const record: DocumentRecord = {
-        id, name: file.name, size: file.size, pages: 0, status: "extracting", pdfBlob: file,
-      };
-      await db.documents.put(record);
-      await refreshWorkspace();
-
-      try {
-        const result = await extractPdf(file, id);
-        const ready: DocumentRecord = {
-          ...record,
-          pages: result.pageCount,
-          status: "ready",
-          extractedAt: new Date().toISOString(),
-          text: result.fullText,
-          pageRecords: result.pages,
-          scannedPageNumbers: result.scannedPageNumbers,
+        const id = crypto.randomUUID();
+        const record: DocumentRecord = {
+          id, name: file.name, size: file.size, pages: 0, status: "extracting", pdfBlob: file,
         };
-        await db.documents.put(ready);
-        processed += 1;
-        const flagged = result.scannedPageNumbers.length;
-        setNotice(flagged
-          ? `${file.name}: text extraction completed. ${flagged} page(s) appear image-based and can be sent to OCR.`
-          : `${file.name}: extracted text from ${result.pageCount} page(s).`);
-      } catch (error) {
-        await db.documents.put({
-          ...record,
-          status: "error",
-          error: error instanceof Error ? error.message : "Unknown PDF extraction error",
-        });
-      }
-      await refreshWorkspace();
-    }
 
-    setBusy(false);
-    if (processed) {
-      setNotice(`Processed ${processed} PDF file(s). ${rejected ? `${rejected} file(s) were skipped. ` : ""}Extracted content remains in this browser.`);
+        try {
+          await db.documents.put(record);
+          await refreshWorkspace();
+
+          const result = await extractPdf(file, id);
+          const ready: DocumentRecord = {
+            ...record,
+            pages: result.pageCount,
+            status: "ready",
+            extractedAt: new Date().toISOString(),
+            text: result.fullText,
+            pageRecords: result.pages,
+            scannedPageNumbers: result.scannedPageNumbers,
+          };
+          await db.documents.put(ready);
+          processed += 1;
+        } catch (error) {
+          failed += 1;
+          const message = error instanceof Error ? error.message : "Unknown PDF extraction error";
+          try {
+            await db.documents.put({ ...record, status: "error", error: message });
+          } catch {
+            // Keep processing the remaining files even when browser storage is unavailable.
+          }
+        }
+
+        try {
+          await refreshWorkspace();
+        } catch (error) {
+          failed += 1;
+          setNotice(error instanceof Error ? error.message : "Could not refresh the local workspace.");
+        }
+      }
+
+      const summary = [
+        processed ? `${processed} PDF file(s) processed` : "",
+        rejected ? `${rejected} file(s) rejected (PDF only, maximum 10 MB each)` : "",
+        failed ? `${failed} processing/storage issue(s) need review` : "",
+      ].filter(Boolean);
+      setNotice(summary.length
+        ? `Import complete: ${summary.join("; ")}. Files are stored in this browser profile.`
+        : "No valid PDF files were selected.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "PDF import stopped because of an unexpected error.");
+    } finally {
+      setBusy(false);
     }
   }
 
