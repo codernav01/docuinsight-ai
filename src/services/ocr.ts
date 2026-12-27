@@ -43,9 +43,9 @@ export async function ocrPdfPages(
         await page.render({ canvasContext: context, viewport }).promise;
         const result = await worker.recognize(canvas);
         const text = result.data.text.trim();
-        const lines = text.split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean).map((line) => ({
+        const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).map((line) => ({
           text: line,
-          cells: line.split(/\\t|\\s{2,}|\\s*\\|\\s*/).map((cell) => cell.trim()).filter(Boolean),
+          cells: line.split(/\t|\s{2,}|\s*\|\s*/).map((cell) => cell.trim()).filter(Boolean),
           y: 0,
         }));
 
