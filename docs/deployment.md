@@ -1,26 +1,27 @@
-# GitHub Pages deployment
+# Deployment
 
-This project is a Vite-powered React application. GitHub Pages must publish the compiled `dist/` output from the repository's custom workflow.
+## Frontend (GitHub Pages)
 
-## Required repository setting
+1. Configure **Settings → Pages → Build and deployment → Source → GitHub Actions**.
+2. The repository workflow builds the Vite app and publishes `dist/`.
+3. GitHub Pages hosts only the static React frontend.
 
-Open **Settings → Pages → Build and deployment → Source** and choose **GitHub Actions**.
+The currently configured Vite base path is `/docuinsight-ai/`.
 
-Do not configure the Jekyll or Static HTML starter templates. Those templates do not run this project's Vite build pipeline.
+## Backend (Docker)
 
-## Deployment workflow
+The FastAPI service and PostgreSQL database are local/self-hosted components in `docker-compose.yml`.
 
-The workflow at `.github/workflows/deploy.yml` runs on every push to `main` and:
+1. Copy `.env.example` to `.env`.
+2. Set a unique random `DOCUINSIGHT_API_TOKEN`.
+3. Set a strong `POSTGRES_PASSWORD`.
+4. Set an OpenAI API key only if AI features are required.
+5. Set `CORS_ORIGINS` to the exact frontend origin, including scheme and host.
+6. Run `docker compose up --build -d`.
+7. Verify `/health` and the authenticated `/api/v1/documents` endpoint.
 
-1. Installs dependencies.
-2. Runs `npm run build` (TypeScript type-check + Vite production build).
-3. Uploads the generated `dist/` directory as the Pages artifact.
-4. Publishes the artifact to the `github-pages` environment.
+For production, terminate TLS at a trusted reverse proxy or hosting platform, restrict network access to the database, store secrets in the host's secret manager, configure persistent backups and monitoring, and do not expose the shared-token interface to anonymous visitors.
 
-Expected URL: https://codernav01.github.io/docuinsight-ai/
+## Release boundary
 
-## Troubleshooting a blank page
-
-A blank page often means the raw source was published instead of the Vite build. The deployed HTML should reference generated assets under `/docuinsight-ai/assets/`, not the development entry point `/src/main.tsx`.
-
-Check the latest **Deploy DocuInsight AI to GitHub Pages** run in the Actions tab. Both the `build` and `deploy` jobs must succeed.
+A successful frontend build and backend unit test run do not prove that the production API, OpenAI account, database backups, security controls or hosting are configured. Production release requires a real deployment environment, secrets, an end-to-end smoke test and a separate publishing approval.
