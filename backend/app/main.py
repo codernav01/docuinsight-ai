@@ -314,8 +314,6 @@ async def upload_document(
 
     digest = hashlib.sha256(content).hexdigest()
     existing = db.scalar(select(Document).where(Document.sha256 == digest))
-    if existing:
-        return {"id": existing.id, "filename": existing.filename, "pages": existing.page_count, "duplicate": True}
 
     pages = normalise_page_records(page_records_json, content)
     if len(pages) > MAX_PAGES:
@@ -338,6 +336,31 @@ async def upload_document(
             embeddings = create_embeddings([item["text"] for item in pending_chunks])
         except Exception:
             embedding_warning = "Embeddings were not created. Keyword retrieval will be used until indexing is retried."
+
+    if existing:
+        existing.filename = filename
+        existing.page_count = max(page["page_number"] for page in pages)
+        existing.chunks.clear()
+        for index, item in enumerate(pending_chunks):
+            existing.chunks.append(
+                DocumentChunk(
+                    id=item["id"],
+                    page_number=item["page_number"],
+                    text=item["text"],
+                    embedding=embeddings[index] if index < len(embeddings) else None,
+                )
+            )
+        db.commit()
+        return {
+            "id": existing.id,
+            "filename": existing.filename,
+            "pages": existing.page_count,
+            "chunks": len(pending_chunks),
+            "duplicate": True,
+            "reindexed": True,
+            "embedding_status": "ready" if len(embeddings) == len(pending_chunks) else "keyword-fallback",
+            "warning": embedding_warning,
+        }
 
     document = Document(
         id=str(uuid.uuid4()),
