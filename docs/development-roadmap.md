@@ -21,9 +21,9 @@ This roadmap distinguishes what exists in the current browser MVP from what rema
 
 - [x] Document verified capabilities and known limitations.
 - [x] Add GitHub Actions TypeScript and production-build validation workflow.
-- [ ] Add deterministic unit tests for parsing, profiling, and structuring logic.
+- [x] Add deterministic unit tests for parsing, profiling, cleaning, OCR quality, and structuring logic.
 - [ ] Add safe text/scanned/mixed/multi-page table PDF fixtures.
-- [ ] Document manual regression checklist and supported browser matrix.
+- [x] Document a manual regression checklist and release gates; browser matrix execution remains pending.
 
 ## Phase 1 — Extraction reliability
 
