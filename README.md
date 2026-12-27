@@ -135,7 +135,7 @@ See `.env.example`. Never commit `.env`, real API keys, production passwords or 
 ## Development checks
 
 ```bash
-npm ci
+npm install --no-audit --no-fund
 npm run build
 python -m pip install -r backend/requirements.txt
 cd backend
