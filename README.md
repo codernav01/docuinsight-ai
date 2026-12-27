@@ -7,7 +7,10 @@ DocuInsight AI is a browser-based document intelligence workspace. It helps user
 **Live application:** https://codernav01.github.io/docuinsight-ai/  
 **Product and engineering specification:** [docs/product-specification.md](docs/product-specification.md)  
 **Development roadmap:** [docs/development-roadmap.md](docs/development-roadmap.md)  
-**Architecture:** [docs/architecture.md](docs/architecture.md)
+**Architecture:** [docs/architecture.md](docs/architecture.md)  
+**Quality and release guide:** [docs/QUALITY-AND-RELEASE-GUIDE.md](docs/QUALITY-AND-RELEASE-GUIDE.md)  
+**AI security design:** [docs/AI-INTEGRATION-SECURITY-DESIGN.md](docs/AI-INTEGRATION-SECURITY-DESIGN.md)  
+**Readiness checklist:** [docs/implementation-readiness-checklist.md](docs/implementation-readiness-checklist.md)
 
 > **Current release:** browser-based MVP. OCR, dataset creation, profiling, exports, in-browser Python analytics, basic charts, and deterministic observations are present in the codebase. Their accuracy and supported document layouts are limited; see the capability notes below. A hosted multi-user AI platform is not yet available.
 
@@ -37,6 +40,8 @@ DocuInsight AI is a browser-based document intelligence workspace. It helps user
 - Data is stored in the current browser profile. Clearing site data can remove the workspace.
 - The static application has no hosted user accounts, shared cloud workspaces, server-side jobs, or tenant-isolated document storage.
 - Do not upload confidential or regulated material to a public demonstration without organizational approval.
+- See the [quality and release guide](docs/QUALITY-AND-RELEASE-GUIDE.md) for a manual browser smoke-test procedure.
+- The proposed AI security boundary is documented in [AI integration and security design](docs/AI-INTEGRATION-SECURITY-DESIGN.md); it is not an enabled feature.
 
 ## Technology
 
