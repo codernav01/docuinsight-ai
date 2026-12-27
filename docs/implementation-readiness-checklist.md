@@ -5,8 +5,8 @@
 ## 1. Verified repository baseline
 
 - Default branch: `main`.
-- Active development branch: `feat/docuinsight-platform-foundation`.
-- Existing pull request: [#2 — Product foundation and CI](https://github.com/codernav01/docuinsight-ai/pull/2).
+- Active completion branch: `feat/docuinsight-completion` (branched from the product-foundation branch).
+- Existing pull request: [#2 — Product foundation and CI](https://github.com/codernav01/docuinsight-ai/pull/2); completion work is being prepared separately for review.
 - PR #2 is open, draft, and targets `main`.
 - Development changes must remain on the feature branch until the owner separately approves merge.
 - The current app is a static React + TypeScript + Vite application hosted on GitHub Pages.
@@ -24,7 +24,17 @@
 - Every AI-generated factual answer must cite supporting document/page evidence; abstain when evidence is missing or contradictory.
 - Keep `main` unchanged until explicit merge approval.
 
-## 3. Delivery sequence
+## 3. Current completion-branch work
+
+- [x] Added a release-quality and browser smoke-test guide.
+- [x] Added a security design for future RAG/LLM integration, including page citations and tenant-safe retrieval requirements.
+- [x] Hardened PDF import cleanup with a guaranteed busy-state reset.
+- [x] Hardened OCR resource cleanup when worker initialization or page processing fails.
+- [ ] Re-run CI on the latest completion-branch head.
+- [ ] Perform the manual browser smoke-test with representative safe sample PDFs.
+- [ ] Owner review and approval before merging or publishing.
+
+## 4. Delivery sequence
 
 ### Gate 0 — Baseline and regression protection
 
@@ -103,7 +113,7 @@
 
 **Exit criteria:** tenant isolation, access control, retention/deletion, backup recovery, and operational monitoring are tested—not merely documented.
 
-## 4. Release test matrix
+## 5. Release test matrix
 
 | Area | Minimum verification | Release blocker |
 |---|---|---|
@@ -119,7 +129,7 @@
 | Responsive UI | Desktop, tablet, mobile widths | Critical controls unusable |
 | Build/deploy | CI green and deployed artifact smoke-tested | Failed build or broken production |
 
-## 5. Environment and deployment prerequisites
+## 6. Environment and deployment prerequisites
 
 The current GitHub Pages frontend can serve static assets; it cannot host FastAPI, PostgreSQL, private object storage, background workers, or protected provider credentials.
 
@@ -132,7 +142,7 @@ Before hosted AI features can be enabled, the project owner must provision and a
 
 Do not paste secrets into GitHub issues, commits, chat messages, frontend environment variables, or public files. Use the hosting provider's secret manager.
 
-## 6. Release decision record
+## 7. Release decision record
 
 Complete this section for each release:
 
