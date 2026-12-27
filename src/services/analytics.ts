@@ -4,7 +4,7 @@ export function parseNumeric(value: unknown): number | null {
   if (value === null || value === undefined || value === "") return null;
   if (typeof value === "number") return Number.isFinite(value) ? value : null;
   let normalized = String(value).trim();
-  if (!normalized || normalized === "-" || normalized.toLowerCase() === "n/a") return null;
+  if (/^(?:|n\/?a|null|none|--|—|-)$/i.test(normalized)) return null;
   const negative = /^\(.*\)$/.test(normalized);
   normalized = normalized.replace(/[₹$€£,%\s]/g, "").replace(/,/g, "").replace(/[()]/g, "");
   const number = Number(normalized);
@@ -12,7 +12,8 @@ export function parseNumeric(value: unknown): number | null {
 }
 
 function missing(value: unknown) {
-  return value === null || value === undefined || String(value).trim() === "";
+  if (value === null || value === undefined) return true;
+  return /^(?:|n\/?a|null|none|--|—|-)$/i.test(String(value).trim());
 }
 
 function median(values: number[]) {
